@@ -25,7 +25,13 @@ let tests =
                     "& { git 'unfinished"
                     "& { git > output"
                     "& { & git"
-                    "if ($true) { git"
+                    "if (git"
+                    "for { git"
+                    "foreach { git"
+                    "while { git"
+                    "switch { git"
+                    "data { if ($true) { git"
+                    "@{ Value = if ($true) { git"
                     "data { & { git"
                     "class Test { [void] Run() { git"
                     "@{ Value = { git"
@@ -66,6 +72,45 @@ let tests =
                         |> Expect.equal
                             "should preserve leading input and context permissions"
                             [| leadingInput + snippet, tooltip |]))
+            }
+
+            test "supports control-flow bodies without allowing header expressions" {
+                withPredictor (JsonSerializer.Serialize {| Snippets = entries |}) entries.Length (fun _ suggest ->
+                    [|
+                        "if ($true) { "
+                        "if ($false) {} elseif ($true) { "
+                        "if ($false) {} else { "
+                        "foreach ($item in $items) { "
+                        "for (;;) { "
+                        "while ($true) { "
+                        "do { "
+                        "try { "
+                        "try {} catch { "
+                        "try {} finally { "
+                        "trap { "
+                        "switch ($value) { default { "
+                        "switch ($value) { 'x' { "
+                        "& { if ($true) { "
+                        "if ($true) { & { "
+                    |]
+                    |> Array.iter (fun prefix ->
+                        [|
+                            "", PredictionContexts.Command, "git status", "command"
+                            "Get-Process | ", PredictionContexts.Pipeline, "git show", "pipeline"
+                        |]
+                        |> Array.iter (fun (pipeline, permission, snippet, tooltip) ->
+                            let leadingInput = prefix + pipeline
+
+                            context (leadingInput + "git")
+                            |> PredictionInput.tryCommandRange
+                            |> Expect.equal
+                                "should select only the body command"
+                                (ValueSome(struct (leadingInput.Length, 3, permission)))
+
+                            suggest (leadingInput + "git")
+                            |> Expect.equal
+                                "should preserve the control-flow body"
+                                [| leadingInput + snippet, tooltip |])))
             }
 
             test "supports named blocks using their own pipeline context" {
