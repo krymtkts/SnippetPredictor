@@ -25,7 +25,6 @@ let tests =
                     "& { git 'unfinished"
                     "& { git > output"
                     "& { & git"
-                    "function Test-Work { begin { git"
                     "if ($true) { git"
                     "data { & { git"
                     "class Test { [void] Run() { git"
@@ -67,5 +66,41 @@ let tests =
                         |> Expect.equal
                             "should preserve leading input and context permissions"
                             [| leadingInput + snippet, tooltip |]))
+            }
+
+            test "supports named blocks using their own pipeline context" {
+                withPredictor (JsonSerializer.Serialize {| Snippets = entries |}) entries.Length (fun _ suggest ->
+                    [|
+                        "begin { "
+                        "process { "
+                        "end { "
+                        "dynamicparam { "
+                        "function Test-Work { begin { "
+                        "function Test-Work { process { "
+                        "function Test-Work { end { "
+                        "function Test-Work { dynamicparam { "
+                        "function Test-Work { clean { "
+                        "function Test-Work { begin { Write-Host x } process { "
+                        "Get-Process | ForEach-Object { begin { "
+                    |]
+                    |> Array.iter (fun prefix ->
+                        [|
+                            "", PredictionContexts.Command, "git status", "command"
+                            "Get-Process | ", PredictionContexts.Pipeline, "git show", "pipeline"
+                        |]
+                        |> Array.iter (fun (pipeline, permission, snippet, tooltip) ->
+                            let leadingInput = prefix + pipeline
+                            let input = leadingInput + "git"
+
+                            context input
+                            |> PredictionInput.tryCommandRange
+                            |> Expect.equal
+                                "should select the terminal command in the named body"
+                                (ValueSome(struct (leadingInput.Length, 3, permission)))
+
+                            suggest input
+                            |> Expect.equal
+                                "should preserve named bodies and filter permissions"
+                                [| leadingInput + snippet, tooltip |])))
             }
         ]

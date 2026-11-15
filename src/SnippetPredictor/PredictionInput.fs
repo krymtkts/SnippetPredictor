@@ -32,7 +32,7 @@ module PredictionInput =
                     match node.Parent with
                     | :? CommandAst -> loop node.Parent
                     | _ -> false
-                | :? NamedBlockAst as block when block.Unnamed -> loop node.Parent
+                | :? NamedBlockAst -> loop node.Parent
                 | :? PipelineAst
                 | :? CommandAst -> loop node.Parent
                 | :? FunctionDefinitionAst as definition when not definition.IsWorkflow -> loop node.Parent
@@ -41,20 +41,16 @@ module PredictionInput =
         loop start
 
     let private isTerminalCommand (context: PredictionContext) (command: CommandAst) =
-        let isEndBlock (block: NamedBlockAst) =
+        let isSupportedBlock (block: NamedBlockAst) =
             match block.Parent with
-            | :? ScriptBlockAst as script ->
-                block.Unnamed
-                && (script.EndBlock = block || script.ProcessBlock = block)
-                && isNull script.BeginBlock
-                && hasScriptParents context script
+            | :? ScriptBlockAst as script -> hasScriptParents context script
             | _ -> false
 
         match command.Parent with
         | :? PipelineAst as pipeline ->
             match pipeline.Parent with
             | :? NamedBlockAst as block ->
-                isEndBlock block
+                isSupportedBlock block
                 && block.Statements.Count > 0
                 && block.Statements[block.Statements.Count - 1] = pipeline
                 && pipeline.PipelineElements[pipeline.PipelineElements.Count - 1] = command
