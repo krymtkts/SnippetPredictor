@@ -117,13 +117,13 @@
       ]
     },
     "CommandContext": {
-      "description": "At line start, after a leading block comment, or after a semicolon.",
+      "description": "At line start, after a leading block comment or semicolon, or at a command position inside a supported block.",
       "type": "string",
       "pattern": "^[cC][oO][mM][mM][aA][nN][dD]$(?![\\s\\S])",
       "examples": ["Command"]
     },
     "PipelineContext": {
-      "description": "For the second and later commands in a pipeline.",
+      "description": "For the second and later commands in a pipeline, including pipelines inside supported blocks.",
       "type": "string",
       "pattern": "^[pP][iI][pP][eE][lL][iI][nN][eE]$(?![\\s\\S])",
       "examples": ["Pipeline"]
