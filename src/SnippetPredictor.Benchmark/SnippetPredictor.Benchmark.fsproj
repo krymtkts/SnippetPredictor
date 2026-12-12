@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="System.Net.Http.WinHttpHandler" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SnippetPredictor/SnippetPredictor.fsproj" />
