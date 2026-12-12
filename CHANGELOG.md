@@ -7,6 +7,10 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 ## [Unreleased]
 
+### Added
+
+- Suggest Command and Pipeline snippets inside supported unfinished PowerShell blocks.
+
 ## [0.11.0] - 2026-11-15
 
 ### Added

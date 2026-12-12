@@ -186,8 +186,10 @@ Snippets need explicit `Pipeline` permission to appear after `|`.
 See [Configure predictions](#configure-predictions) for per-snippet settings.
 
 The search targets the final command even when the cursor is elsewhere in the line.
+It also works inside supported unfinished blocks on a single line, such as `& { git`.
+The command's position in the inner pipeline determines its prediction context.
 Matching doesn't check whether a snippet accepts pipeline input.
-Redirections, invocation operators, script-block arguments, and subexpressions aren't supported.
+Commands with redirections, invocation operators, or subexpression arguments aren't replaced directly.
 These commands use the existing whole-line search with `Command` snippets instead.
 Replacement inside strings or comments isn't supported.
 
