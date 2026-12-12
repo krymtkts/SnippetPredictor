@@ -113,7 +113,6 @@ let tests =
                         "Write-Host x; & { git }"
                         "Write-Host x; git 'unfinished"
                         "Write-Host x; git \"unfinished"
-                        "Write-Host x; git { unfinished"
                         "Write-Host x; git { Write-Host x }"
                         "Write-Host x; git $(Write-Host x)"
                         "begin { Write-Host x } end { git }"

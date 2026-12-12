@@ -110,6 +110,7 @@ HelpMessage: ""
 The positions in which to suggest the snippet for ordinary input.
 `Command` allows the start of a line, after a leading block comment, and after `;`.
 `Pipeline` allows the second and later commands in a pipeline.
+Inside a supported block, the same rules apply to the inner command position.
 Use `Command, Pipeline` to allow both positions.
 The default is `Command`.
 Use `IdentifierOnly` alone to omit the snippet from ordinary predictions.
