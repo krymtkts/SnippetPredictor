@@ -21,6 +21,6 @@
     <!-- NOTE: Benchmark dependencies. -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     <!-- NOTE: Pin the transitive PowerShell SDK dependency to address GHSA-8965-ccpx-x224. -->
-    <PackageVersion Include="System.Net.Http.WinHttpHandler" Version="11.0.1" SecurityPin="true" />
+    <PackageVersion Include="System.Net.Http.WinHttpHandler" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" SecurityPin="true" />
   </ItemGroup>
 </Project>
