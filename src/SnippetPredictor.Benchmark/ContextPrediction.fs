@@ -16,6 +16,12 @@ type ContextScenario =
     | NoMatch = 3
     | Restricted = 4
     | Disallowed = 5
+    | BlockCommand = 6
+    | BlockPipeline = 7
+    | NestedBlock = 8
+    | BlockNoMatch = 9
+    | BlockDisallowed = 10
+    | BlockRestricted = 11
 
 type ContextFixture(count: int, scenario: ContextScenario) =
     let directory =
@@ -24,18 +30,31 @@ type ContextFixture(count: int, scenario: ContextScenario) =
     let path = Path.Combine(directory.FullName, ".snippet-predictor.json")
     let client = PredictionClient("context benchmark", PredictionClientKind.Terminal)
 
+    let disallowed =
+        scenario = ContextScenario.Disallowed
+        || scenario = ContextScenario.BlockDisallowed
+
+    let restricted =
+        scenario = ContextScenario.Restricted
+        || scenario = ContextScenario.BlockRestricted
+
+    let noMatch =
+        scenario = ContextScenario.NoMatch || scenario = ContextScenario.BlockNoMatch
+
     let leadingInput =
         match scenario with
         | ContextScenario.BlockComment -> "<# benchmark #> "
         | ContextScenario.Pipeline
         | ContextScenario.Disallowed -> "Get-Content file | "
+        | ContextScenario.BlockPipeline
+        | ContextScenario.BlockDisallowed -> "& { Get-Content file | "
+        | ContextScenario.NestedBlock -> "Get-Process | ForEach-Object { if ($true) { try { "
+        | ContextScenario.BlockCommand
+        | ContextScenario.BlockNoMatch
+        | ContextScenario.BlockRestricted -> "& { "
         | _ -> "Write-Host 'start.'; "
 
-    let query =
-        if scenario = ContextScenario.NoMatch then
-            "missing"
-        else
-            "git"
+    let query = if noMatch then "missing" else "git"
 
     let context = PredictionContext.Create(leadingInput + query)
     let samples = [| "git"; "git status"; "Write-Host git"; "digit"; "unrelated" |]
@@ -48,8 +67,10 @@ type ContextFixture(count: int, scenario: ContextScenario) =
                         Snippet = samples[index % samples.Length]
                         Tooltip = "benchmark"
                         PredictionContexts =
-                            if scenario = ContextScenario.Disallowed then
+                            if disallowed then
                                 [| "Command" |]
+                            elif scenario = ContextScenario.BlockPipeline then
+                                if index % 2 = 0 then [| "Pipeline" |] else [| "Command" |]
                             else
                                 [| "Command"; "Pipeline" |]
                     |})
@@ -59,7 +80,7 @@ type ContextFixture(count: int, scenario: ContextScenario) =
                 JsonSerializer.Serialize(
                     {|
                         Snippets = entries
-                        PredictOnlyWithIdentifier = scenario = ContextScenario.Restricted
+                        PredictOnlyWithIdentifier = restricted
                     |}
                 )
             )
@@ -89,12 +110,10 @@ type ContextFixture(count: int, scenario: ContextScenario) =
             invalidOp "Context benchmark configuration did not finish loading."
 
         let expected =
-            if
-                scenario = ContextScenario.NoMatch
-                || scenario = ContextScenario.Restricted
-                || scenario = ContextScenario.Disallowed
-            then
+            if noMatch || restricted || disallowed then
                 0
+            elif scenario = ContextScenario.BlockPipeline then
+                count / 2 - count / 10
             else
                 count - count / samples.Length
 
