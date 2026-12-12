@@ -52,7 +52,9 @@ Identifier-based predictions, completion and accept handlers remain unchanged.
 Standalone `:` also keeps its existing behavior.
 `PredictOnlyWithIdentifier` still suppresses ordinary predictions regardless of per-snippet contexts.
 
-The predictor searches the last top-level command and preserves preceding input.
+The predictor searches the command at the end of the input and preserves preceding input.
+This also works inside supported unfinished PowerShell blocks on a single line.
+The pipeline inside the block determines the context, regardless of any outer pipeline.
 Accepting a prediction replaces that command and its arguments with the snippet.
 Context selection assumes the cursor is at the end of the line, regardless of its actual position.
 Unsupported syntax uses the existing whole-line search with Command snippets.
