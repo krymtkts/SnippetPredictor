@@ -5,16 +5,14 @@ module PredictionInput =
     open System.Management.Automation.Language
     open System.Management.Automation.Subsystem.Prediction
 
-    let private isWhitespace (input: string) start finish =
-        let rec loop position =
-            if position >= finish then
-                true
-            elif Char.IsWhiteSpace(input[position]) then
-                loop (position + 1)
-            else
-                false
-
-        loop start
+    [<TailCall>]
+    let rec private isWhitespace (input: string) position finish =
+        if position >= finish then
+            true
+        elif Char.IsWhiteSpace(input[position]) then
+            isWhitespace input (position + 1) finish
+        else
+            false
 
     [<TailCall>]
     let rec private containsBody
@@ -163,39 +161,37 @@ module PredictionInput =
             | _ -> false
         | _ -> false
 
-    let private hasNestedExpression (command: CommandAst) =
-        let elements = command.CommandElements
+    [<TailCall>]
+    let rec private hasNestedExpression
+        (elements: Collections.ObjectModel.ReadOnlyCollection<CommandElementAst>)
+        index
+        =
+        if index >= elements.Count then
+            false
+        else
+            match elements[index] with
+            | :? ScriptBlockExpressionAst
+            | :? SubExpressionAst -> true
+            | _ -> hasNestedExpression elements (index + 1)
 
-        let rec loop index =
-            if index >= elements.Count then
-                false
-            else
-                match elements[index] with
-                | :? ScriptBlockExpressionAst
-                | :? SubExpressionAst -> true
-                | _ -> loop (index + 1)
+    [<TailCall>]
+    let rec private findLastCommand (relatedAsts: Collections.Generic.IReadOnlyList<Ast>) index candidate =
+        if index >= relatedAsts.Count then
+            candidate
+        else
+            let next =
+                match relatedAsts[index] with
+                | :? CommandAst as command ->
+                    match candidate with
+                    | ValueSome(previous: CommandAst) when previous.Extent.StartOffset >= command.Extent.StartOffset ->
+                        candidate
+                    | _ -> ValueSome command
+                | _ -> candidate
 
-        loop 0
+            findLastCommand relatedAsts (index + 1) next
 
     let tryCommandRange (context: PredictionContext) =
-        let relatedAsts = context.RelatedAsts
-
-        let rec loop index candidate =
-            if index >= relatedAsts.Count then
-                candidate
-            else
-                let next =
-                    match relatedAsts[index] with
-                    | :? CommandAst as command ->
-                        match candidate with
-                        | ValueSome(previous: CommandAst) when previous.Extent.StartOffset >= command.Extent.StartOffset ->
-                            candidate
-                        | _ -> ValueSome command
-                    | _ -> candidate
-
-                loop (index + 1) next
-
-        let candidate = loop 0 ValueNone
+        let candidate = findLastCommand context.RelatedAsts 0 ValueNone
         let input = context.InputAst.Extent.Text
 
         match candidate with
@@ -204,7 +200,7 @@ module PredictionInput =
             && isTerminalCommand context command
             && command.Redirections.Count = 0
             && command.InvocationOperator = TokenKind.Unknown
-            && not (hasNestedExpression command)
+            && not (hasNestedExpression command.CommandElements 0)
             && (match context.TokenAtCursor with
                 | null -> true
                 | token -> token.TokenFlags &&& TokenFlags.TokenInError = TokenFlags.None)
