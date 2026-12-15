@@ -172,6 +172,8 @@ type Fixture(count: int, scenario: Scenario) =
 
     member _.CacheSuggestions() = cache.getPredictiveSuggestions input
 
+    member _.CompletionTexts(query: string) = cache.getCompletionTexts query
+
     member _.PredictorSuggestions() =
         (predictor :> ICommandPredictor).GetSuggestion(client, context, CancellationToken.None)
 
@@ -207,6 +209,56 @@ type PredictionBenchmarks() =
 
     [<Benchmark>]
     member _.GetSuggestion() = (getFixture ()).PredictorSuggestions()
+
+[<MemoryDiagnoser>]
+type CompletionBenchmarks() =
+    let mutable fixture: Fixture option = None
+    let mutable input = ""
+
+    [<Params(1000, 10000)>]
+    member val Count = 1000 with get, set
+
+    [<Params(":snp", ":other")>]
+    member val Identifier = ":snp" with get, set
+
+    [<Params(Scenario.EmptyQuery, Scenario.Mixed, Scenario.Sparse, Scenario.NoMatch)>]
+    member val Scenario = Scenario.Mixed with get, set
+
+    [<GlobalSetup>]
+    member this.Setup() =
+        let count =
+            if this.Identifier = ":snp" then
+                this.Count
+            else
+                this.Count / 2
+
+        let query, expected =
+            match this.Scenario with
+            | Scenario.EmptyQuery -> "", count
+            | Scenario.Mixed -> " git", count * 4 / 5
+            | Scenario.Sparse -> " git", 1
+            | Scenario.NoMatch -> " missing", 0
+            | _ -> invalidOp "Unsupported completion scenario."
+
+        input <- this.Identifier + query
+        let value = new Fixture(this.Count, this.Scenario)
+
+        if (value.CompletionTexts input).Length <> expected then
+            (value :> IDisposable).Dispose()
+            invalidOp "Unexpected completion count."
+
+        fixture <- Some value
+
+    [<GlobalCleanup>]
+    member _.Cleanup() =
+        fixture |> Option.iter (fun value -> (value :> IDisposable).Dispose())
+        fixture <- None
+
+    [<Benchmark>]
+    member _.GetCompletionTexts() =
+        match fixture with
+        | Some value -> value.CompletionTexts input
+        | None -> invalidOp "Benchmark fixture has not been initialized."
 
 module Program =
     let private isRepresentative (benchmark: BenchmarkCase) =
