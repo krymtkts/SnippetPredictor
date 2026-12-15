@@ -141,10 +141,10 @@ let tests =
 
             test "keeps identifier predictions completion and accept independent of context permissions" {
                 withPredictor (configuration entries false false) entries.Length (fun cache suggest ->
+                    let ranked = expected "" [| 1; 5; 6; 0; 3; 4; 2 |]
+
                     suggest ":snp git"
-                    |> Expect.equal
-                        "should rank every permitted identifier candidate"
-                        (expected "" [| 1; 5; 6; 0; 3; 4; 2 |])
+                    |> Expect.equal "should rank every permitted identifier candidate" ranked
 
                     for input in [| ":snp"; ":tip" |] do
                         suggest input
@@ -161,9 +161,10 @@ let tests =
                         |> Expect.equal "should retain standalone colon predictions" (expected "" [| 7; 8 |])
 
                     cache.getCompletionTexts ":snp git"
-                    |> Expect.equal
-                        "should retain completion configuration order"
-                        (entries[..6] |> Array.map _.Snippet)
+                    |> Expect.equal "should rank completions across contexts" (ranked |> Array.map fst)
+
+                    cache.getCompletionTexts ":both git"
+                    |> Expect.equal "should only rank group members" [| "git"; "git"; "Write-Host git"; "digit" |]
 
                     cache.getCompletionTexts ":private git"
                     |> Expect.equal "should retain identifier-only completion" [| entries[3].Snippet |]
@@ -183,12 +184,16 @@ let tests =
             }
 
             test "retains global prediction suppression" {
-                withPredictor (configuration entries true false) entries.Length (fun _ suggest ->
+                withPredictor (configuration entries true false) entries.Length (fun cache suggest ->
                     for input in [| "git"; "Write-Host x; git"; "Get-Process | git"; "<# comment #> git" |] do
                         suggest input |> Expect.isEmpty "should suppress ordinary predictions"
 
-                    suggest ":snp git"
-                    |> Expect.equal "should retain explicit searches" (expected "" [| 1; 5; 6; 0; 3; 4; 2 |])
+                    let ranked = expected "" [| 1; 5; 6; 0; 3; 4; 2 |]
+
+                    suggest ":snp git" |> Expect.equal "should retain explicit searches" ranked
+
+                    cache.getCompletionTexts ":snp git"
+                    |> Expect.equal "should retain ranked completions" (ranked |> Array.map fst)
 
                     suggest ":"
                     |> Expect.equal "should retain the colon exception" (expected "" [| 7; 8 |]))

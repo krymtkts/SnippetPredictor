@@ -47,7 +47,7 @@ let tests_predictionRanking =
     testList
         "prediction relevance"
         [
-            test "ranks all snippet search routes without changing completion or accept order" {
+            test "ranks predictions and completions while preserving exact identifier accept order" {
                 let texts =
                     [|
                         "digit"
@@ -70,8 +70,12 @@ let tests_predictionRanking =
                         |> suggestions input
                         |> Expect.equal "should rank stably and keep duplicates" expected
 
-                    cache.getCompletionTexts ":snp git"
-                    |> Expect.equal "should retain completion order" texts[..6]
+                    let ranked = expected |> Array.map fst
+
+                    [| ":snp git"; ":git git" |]
+                    |> Array.iter (fun input ->
+                        cache.getCompletionTexts input
+                        |> Expect.equal "should rank completions stably and keep duplicates" ranked)
 
                     cache.getExactIdentifierSnippetTexts ":git"
                     |> Expect.equal "should retain accept order" texts
@@ -147,6 +151,9 @@ let tests_predictionRanking =
                         |> suggestions "git"
                         |> Array.map fst
                         |> Expect.equal "should honor comparison at every rank" expected
+
+                        cache.getCompletionTexts ":snp git"
+                        |> Expect.equal "should honor comparison when ranking completions" expected
 
                         let comparison =
                             if sensitive then
@@ -508,12 +515,15 @@ let tests_predictionRanking =
                             |]
 
                         withCache sensitive texts (fun cache ->
+                            let expected = [| texts[3]; texts[2]; texts[1]; texts[4]; texts[0] |]
+
                             cache
                             |> suggestions query
                             |> Array.map fst
-                            |> Expect.equal
-                                "should preserve the best occurrence and stable ranks"
-                                [| texts[3]; texts[2]; texts[1]; texts[4]; texts[0] |])
+                            |> Expect.equal "should preserve the best occurrence and stable ranks" expected
+
+                            cache.getCompletionTexts $":git {query}"
+                            |> Expect.equal "should rank completions by the best occurrence" expected)
             }
         ]
 

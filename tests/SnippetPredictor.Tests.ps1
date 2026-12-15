@@ -900,6 +900,46 @@ Describe 'SnippetPredictor' {
             }
         }
     }
+    Context 'ranked snippet completion' {
+        BeforeAll {
+            $rankingConfigBytes = [System.IO.File]::ReadAllBytes($configFilePath)
+            $texts = 'git status', 'git', 'git log --oneline --graph --all', 'git graph', 'graph git', 'git   graph'
+            $entries = $texts | ForEach-Object { @{ Snippet = $_; Group = 'dev' } }
+            $json = @{ Snippets = $entries } | ConvertTo-Json -Depth 4
+            [System.IO.File]::WriteAllText($configFilePath, $json)
+            $modulePath = Join-Path (Get-Module SnippetPredictor).ModuleBase 'SnippetPredictor.psd1'
+            Remove-Module SnippetPredictor -Force
+            Import-Module $modulePath -Global
+            $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+            while ([SnippetPredictor.Integration]::GetCompletionTexts(':dev').Length -ne $texts.Count -and $stopwatch.ElapsedMilliseconds -lt 5000) {
+                Start-Sleep -Milliseconds 20
+            }
+            [SnippetPredictor.Integration]::GetCompletionTexts(':dev') | Should -Be $texts
+        }
+        AfterAll {
+            [System.IO.File]::WriteAllBytes($configFilePath, $rankingConfigBytes)
+        }
+        It 'should replace <Line> with the highest ranked snippet without accepting the line' -ForEach @(
+            @{ Line = ':snp git' }
+            @{ Line = ':dev git' }
+        ) {
+            InModuleScope SnippetPredictor.PSReadLine -Parameters @{ Line = $Line } {
+                param($Line)
+                Mock Get-SnippetPredictorBufferState {
+                    [pscustomobject]@{ Line = $Line; Cursor = $Line.Length }
+                }
+                Mock Invoke-SnippetPredictorReplace
+                Mock Invoke-SnippetPredictorAcceptLine
+
+                & $script:SnippetPredictorAcceptHandler 'accept-key' 'accept-arg'
+
+                Should -Invoke Invoke-SnippetPredictorReplace -Times 1 -Exactly -ParameterFilter {
+                    $Start -eq 0 -and $Length -eq $Line.Length -and $Replacement -ceq 'git'
+                }
+                Should -Not -Invoke Invoke-SnippetPredictorAcceptLine
+            }
+        }
+    }
     Context 'history filtering' {
         BeforeAll {
             $historyConfigBytes = [System.IO.File]::ReadAllBytes($configFilePath)
