@@ -122,7 +122,7 @@ type ContextFixture(count: int, scenario: ContextScenario) =
             if expected <> 0 then
                 invalidOp "Context benchmark returned no candidates."
         | suggestions ->
-            if suggestions.Count <> expected then
+            if suggestions.Count <> min expected 50 then
                 invalidOp "Context benchmark returned an unexpected number of candidates."
 
             for suggestion in suggestions do

@@ -171,6 +171,9 @@ Without a search term, snippets keep their configuration order.
 Matching identifiers appear before snippets.
 Tab completion and the accept handler use the same snippet ranking for `:snp` and group searches.
 
+The predictor returns up to 50 results to match the capacity of the PSReadLine ListView.
+Tab completion and accept handling still search all matching snippets.
+
 ### Predict after commands and comments
 
 For top-level commands, predictions search the final command after `;`, `|`, or a block comment.
