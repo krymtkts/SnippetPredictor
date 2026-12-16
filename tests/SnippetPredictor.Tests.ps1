@@ -920,11 +920,12 @@ Describe 'SnippetPredictor' {
             [System.IO.File]::WriteAllBytes($configFilePath, $rankingConfigBytes)
         }
         It 'should replace <Line> with the highest ranked snippet without accepting the line' -ForEach @(
-            @{ Line = ':snp git' }
-            @{ Line = ':dev git' }
+            @{ Line = ':snp git'; Expected = 'git' }
+            @{ Line = ':dev git'; Expected = 'git' }
+            @{ Line = ':snp log graph'; Expected = 'git log --oneline --graph --all' }
         ) {
-            InModuleScope SnippetPredictor.PSReadLine -Parameters @{ Line = $Line } {
-                param($Line)
+            InModuleScope SnippetPredictor.PSReadLine -Parameters @{ Line = $Line; Expected = $Expected } {
+                param($Line, $Expected)
                 Mock Get-SnippetPredictorBufferState {
                     [pscustomobject]@{ Line = $Line; Cursor = $Line.Length }
                 }
@@ -934,7 +935,7 @@ Describe 'SnippetPredictor' {
                 & $script:SnippetPredictorAcceptHandler 'accept-key' 'accept-arg'
 
                 Should -Invoke Invoke-SnippetPredictorReplace -Times 1 -Exactly -ParameterFilter {
-                    $Start -eq 0 -and $Length -eq $Line.Length -and $Replacement -ceq 'git'
+                    $Start -eq 0 -and $Length -eq $Line.Length -and $Replacement -ceq $Expected
                 }
                 Should -Not -Invoke Invoke-SnippetPredictorAcceptLine
             }

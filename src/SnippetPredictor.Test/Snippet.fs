@@ -47,6 +47,18 @@ let tests_predictionRanking =
     testList
         "prediction relevance"
         [
+            test "keeps later higher ranked predictions when lower ranks have filled" {
+                let distributed = Array.init 120 (fun index -> $"git log --graph # {index}")
+                let literal = Array.init 60 (fun index -> $"log graph # {index}")
+
+                withCache false (Array.append distributed literal) (fun cache ->
+                    suggestions ":snp log graph" cache
+                    |> Array.map fst
+                    |> Expect.equal "should keep the first 50 higher ranked predictions" literal[..49]
+
+                    cache.getCompletionTexts ":snp log graph"
+                    |> Expect.equal "should not truncate completion ranks" (Array.append literal distributed))
+            }
             test "limits predictions without limiting completion or exact identifier matches" {
                 let texts = Array.init 60 (fun index -> $"git status # {index}")
 
@@ -91,6 +103,69 @@ let tests_predictionRanking =
                         "should preserve the highest ranked candidates and the leading command"
                         (Array.append inlineMatches ranked[..47]
                          |> Array.map (fun text -> leading + text)))
+            }
+            test "keeps literal matching outside explicit snippet searches" {
+                withCache false [| "git log --graph" |] (fun cache ->
+                    [|
+                        "log graph"
+                        "Write-Host start; log graph"
+                        "Get-Item . | log graph"
+                        "if ($true) { log graph"
+                        ":tip tooltip 0"
+                    |]
+                    |> Array.iter (fun input ->
+                        let expected =
+                            if input = ":tip tooltip 0" then
+                                [| "git log --graph", "[git]tooltip 0" |]
+                            else
+                                [||]
+
+                        suggestions input cache
+                        |> Expect.equal $"should preserve literal matching for {input}" expected)
+
+                    suggestions ":tip 0 tooltip" cache
+                    |> Expect.isEmpty "should not match tooltip words in reverse order")
+            }
+            test "ranks literal matches before distributed keyword matches for explicit identifiers" {
+                let texts =
+                    [|
+                        "git status"
+                        "git"
+                        "git log --oneline --graph --all"
+                        "git graph"
+                        "graph git"
+                        "git   graph"
+                    |]
+
+                [| false; true |]
+                |> Array.iter (fun sensitive ->
+                    withCache sensitive texts (fun cache ->
+                        [| ":snp"; ":git" |]
+                        |> Array.iter (fun identifier ->
+                            [|
+                                "log graph", [| 2 |]
+                                "git git", [| 0; 1; 2; 3; 4; 5 |]
+                                "git graph", [| 3; 2; 4; 5 |]
+                                "graph git", [| 4; 2; 3; 5 |]
+                                "git   graph", [| 5; 2; 3; 4 |]
+                                "git\tgraph", [| 2; 3; 4; 5 |]
+                                "LOG graph", if sensitive then [||] else [| 2 |]
+                                "'log' graph", [||]
+                                "log graph missing", [||]
+                                "git log graph oneline", [| 2 |]
+                                "git log graph missing", [||]
+                                "log", [| 2 |]
+                            |]
+                            |> Array.iter (fun (query, indices) ->
+                                let input = $"{identifier} {query}"
+                                let expected = indices |> Array.map (fun index -> texts[index])
+
+                                suggestions input cache
+                                |> Array.map fst
+                                |> Expect.equal $"should predict matching snippets for {input}" expected
+
+                                cache.getCompletionTexts input
+                                |> Expect.equal $"should complete matching snippets for {input}" expected))))
             }
             test "ranks predictions and completions while preserving exact identifier accept order" {
                 let texts =

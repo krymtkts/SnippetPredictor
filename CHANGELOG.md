@@ -10,6 +10,7 @@ This project uses prerelease versions such as 0.1.0-alpha.
 ### Added
 
 - Suggest Command and Pipeline snippets inside supported unfinished PowerShell blocks.
+- Support multi-keyword searches with `:snp` and group identifiers.
 
 ### Changed
 
