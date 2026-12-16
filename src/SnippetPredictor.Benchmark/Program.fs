@@ -29,7 +29,18 @@ type Scenario =
     | AlternatingRepeated = 13
     | AlternatingInternalTail = 14
     | AlternatingMiddleTail = 15
-    | DistinctMatches = 16
+    | DistinctMatches = 21
+    | LiteralKeywords = 16
+    | DistributedKeywords = 17
+    | MissingLastKeyword = 18
+
+module private KeywordQuery =
+    let tryGet =
+        function
+        | Scenario.LiteralKeywords
+        | Scenario.DistributedKeywords -> Some "log graph"
+        | Scenario.MissingLastKeyword -> Some "log graph missing"
+        | _ -> None
 
 type Fixture(count: int, scenario: Scenario) =
     let directory = Directory.CreateTempSubdirectory("SnippetPredictor.Benchmark.")
@@ -43,7 +54,10 @@ type Fixture(count: int, scenario: Scenario) =
         | Scenario.Snp -> ":snp git"
         | Scenario.Group -> ":git git"
         | Scenario.Tooltip -> ":tip git"
-        | _ -> "git"
+        | _ ->
+            match KeywordQuery.tryGet scenario with
+            | Some query -> $":snp {query}"
+            | None -> "git"
 
     let context = PredictionContext.Create(input)
 
@@ -67,6 +81,16 @@ type Fixture(count: int, scenario: Scenario) =
                         + String.replicate 10000 "x"
                     |]
                 | Scenario.Unicode -> [| "égit"; "\U00010400git"; "a\u0301git"; "\U0001F600git"; "git" |]
+                | Scenario.LiteralKeywords -> [| "git log graph"; "unrelated"; "git status"; "git diff"; "git show" |]
+                | Scenario.DistributedKeywords
+                | Scenario.MissingLastKeyword ->
+                    [|
+                        "git log graph"
+                        "git log --graph"
+                        "graph log"
+                        "git log --oneline --graph"
+                        "unrelated"
+                    |]
                 | _ -> [| "git"; "git status"; "Write-Host git"; "digit"; "unrelated" |]
 
             let entries =
@@ -136,9 +160,12 @@ type Fixture(count: int, scenario: Scenario) =
 
     let validateCandidates () =
         let query =
-            if scenario = Scenario.EmptyQuery then ""
-            elif scenario = Scenario.NoMatch then "missing"
-            else "git"
+            if scenario = Scenario.EmptyQuery then
+                ""
+            elif scenario = Scenario.NoMatch then
+                "missing"
+            else
+                KeywordQuery.tryGet scenario |> Option.defaultValue "git"
 
         let expected =
             entries
@@ -228,7 +255,13 @@ type CompletionBenchmarks() =
     [<Params(":snp", ":other")>]
     member val Identifier = ":snp" with get, set
 
-    [<Params(Scenario.EmptyQuery, Scenario.Mixed, Scenario.Sparse, Scenario.NoMatch)>]
+    [<Params(Scenario.EmptyQuery,
+             Scenario.Mixed,
+             Scenario.Sparse,
+             Scenario.NoMatch,
+             Scenario.LiteralKeywords,
+             Scenario.DistributedKeywords,
+             Scenario.MissingLastKeyword)>]
     member val Scenario = Scenario.Mixed with get, set
 
     [<GlobalSetup>]
@@ -245,7 +278,17 @@ type CompletionBenchmarks() =
             | Scenario.Mixed -> " git", count * 4 / 5
             | Scenario.Sparse -> " git", 1
             | Scenario.NoMatch -> " missing", 0
-            | _ -> invalidOp "Unsupported completion scenario."
+            | scenario ->
+                match KeywordQuery.tryGet scenario with
+                | Some query ->
+                    let expected =
+                        if scenario = Scenario.MissingLastKeyword then
+                            0
+                        else
+                            count / 5
+
+                    $" {query}", expected
+                | None -> invalidOp "Unsupported completion scenario."
 
         input <- this.Identifier + query
         let value = new Fixture(this.Count, this.Scenario)
