@@ -600,12 +600,13 @@ module Suggestion =
 
                     { Text = text; Terms = terms }
 
-        let collectMatches
-            (current: Snapshot)
-            (pred: SnippetEntry -> bool)
-            (field: SnippetEntry -> string)
-            (query: SearchQuery)
-            =
+        let matchSearchRank comparison (query: SearchQuery) (text: string) =
+            match matchRank comparison query.Text text with
+            | ValueNone when query.Terms.Length > 0 && matchKeywords (text.AsSpan()) comparison query 0 ->
+                ValueSome KeywordMatchRank
+            | rank -> rank
+
+        let collectCompletionMatches (current: Snapshot) (pred: SnippetEntry -> bool) (query: SearchQuery) =
             let mutable matches: struct (int * int) array = Array.empty
             let mutable count = 0
             let mutable limit = 0
@@ -615,19 +616,7 @@ module Suggestion =
                 let snippet = current.Snippets[index]
 
                 if pred snippet then
-                    let text = field snippet
-                    let rank = matchRank current.SearchComparison query.Text text
-
-                    let rank =
-                        match rank with
-                        | ValueNone when
-                            query.Terms.Length > 0
-                            && matchKeywords (text.AsSpan()) current.SearchComparison query 0
-                            ->
-                            ValueSome KeywordMatchRank
-                        | _ -> rank
-
-                    match rank with
+                    match matchSearchRank current.SearchComparison query snippet.Snippet with
                     | ValueSome rank ->
                         if count = 0 then
                             limit <- current.Snippets.Length - index
@@ -645,20 +634,50 @@ module Suggestion =
 
             struct (matches, count, ranksPresent)
 
+        let collectPredictionMatches (current: Snapshot) pred field limit query =
+            let mutable buckets: struct ((int array | null) * int) array = Array.empty
+
+            for index = 0 to current.Snippets.Length - 1 do
+                let snippet = current.Snippets[index]
+
+                if pred snippet then
+                    match matchSearchRank current.SearchComparison query (field snippet) with
+                    | ValueSome rank ->
+                        if buckets.Length = 0 then
+                            buckets <- Array.zeroCreate (KeywordMatchRank + 1)
+
+                        match buckets[rank] with
+                        | struct (null, _) ->
+                            let indices = Array.zeroCreate (min limit (current.Snippets.Length - index))
+                            indices[0] <- index
+                            buckets[rank] <- struct (indices, 1)
+                        | struct (indices, count) when count < indices.Length ->
+                            indices[count] <- index
+                            buckets[rank] <- struct (indices, count + 1)
+                        | _ -> ()
+                    | ValueNone -> ()
+
+            buckets
+
         let appendRankedSnippets
             (current: Snapshot)
             (leadingInput: string)
             (suggestions: Generic.List<PredictiveSuggestion>)
-            (matches: struct (int * int) array)
-            count
-            ranksPresent
+            (buckets: struct ((int array | null) * int) array)
             =
-            let limit = min count (PredictionLimit - suggestions.Count)
-            reserveSuggestions suggestions limit
+            let count = buckets |> Array.sumBy (fun struct (_, count) -> count)
+            reserveSuggestions suggestions (min count (PredictionLimit - suggestions.Count))
 
-            iterRankedMatches matches count ranksPresent (fun position index ->
-                if position < limit then
-                    current.Snippets[index] |> snippetToSuggestion leadingInput |> suggestions.Add)
+            for struct (indices, count) in buckets do
+                match indices with
+                | null -> ()
+                | indices ->
+                    let count = min count (PredictionLimit - suggestions.Count)
+
+                    for position = 0 to count - 1 do
+                        current.Snippets[indices[position]]
+                        |> snippetToSuggestion leadingInput
+                        |> suggestions.Add
 
         let chooseSnippets
             (current: Snapshot)
@@ -669,10 +688,11 @@ module Suggestion =
             =
             if String.IsNullOrEmpty(query.Text) then
                 appendUnrankedSnippets current pred suggestions
-            else
-                let struct (matches, count, ranksPresent) = collectMatches current pred field query
+            elif suggestions.Count < PredictionLimit then
+                let limit = PredictionLimit - suggestions.Count
 
-                appendRankedSnippets current "" suggestions matches count ranksPresent
+                collectPredictionMatches current pred field limit query
+                |> appendRankedSnippets current "" suggestions
 
             suggestions
 
@@ -686,7 +706,7 @@ module Suggestion =
                 unrankedCompletionTexts current pred
             else
                 let struct (matches, count, ranksPresent) =
-                    query |> keywordQuery |> collectMatches current pred _.Snippet
+                    query |> keywordQuery |> collectCompletionMatches current pred
 
                 if count = 0 then
                     Array.empty
@@ -745,12 +765,14 @@ module Suggestion =
                     else
                         includeCommand
 
-                let struct (matches, count, ranksPresent) =
-                    query |> literalQuery |> collectMatches current pred _.Snippet
+                let buckets =
+                    query
+                    |> literalQuery
+                    |> collectPredictionMatches current pred _.Snippet PredictionLimit
 
-                if count > 0 then
+                if buckets.Length > 0 then
                     let leadingInput = input.Substring(0, start)
-                    appendRankedSnippets current leadingInput suggestions matches count ranksPresent
+                    appendRankedSnippets current leadingInput suggestions buckets
 
                 suggestions
 

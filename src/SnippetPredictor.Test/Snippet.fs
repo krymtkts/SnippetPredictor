@@ -47,6 +47,18 @@ let tests_predictionRanking =
     testList
         "prediction relevance"
         [
+            test "keeps later higher ranked predictions when lower ranks have filled" {
+                let distributed = Array.init 120 (fun index -> $"git log --graph # {index}")
+                let literal = Array.init 60 (fun index -> $"log graph # {index}")
+
+                withCache false (Array.append distributed literal) (fun cache ->
+                    suggestions ":snp log graph" cache
+                    |> Array.map fst
+                    |> Expect.equal "should keep the first 50 higher ranked predictions" literal[..49]
+
+                    cache.getCompletionTexts ":snp log graph"
+                    |> Expect.equal "should not truncate completion ranks" (Array.append literal distributed))
+            }
             test "limits predictions without limiting completion or exact identifier matches" {
                 let texts = Array.init 60 (fun index -> $"git status # {index}")
 
