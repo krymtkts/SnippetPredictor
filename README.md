@@ -174,6 +174,11 @@ Tab completion and the accept handler use the same snippet ranking for `:snp` an
 The predictor returns up to 50 results to match the capacity of the PSReadLine ListView.
 Tab completion and accept handling still search all matching snippets.
 
+With `:snp` or a complete group identifier, snippets can match all search terms in any order.
+For example, `:snp git graph` ranks `git graph` before `git log --graph`.
+Whitespace separates terms, and quotation marks stay part of the search text.
+Ordinary input and `:tip` still search for the full text as a single phrase.
+
 ### Predict after commands and comments
 
 For top-level commands, predictions search the final command after `;`, `|`, or a block comment.
