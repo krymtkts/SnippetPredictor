@@ -26,6 +26,11 @@ Use the following identifiers to filter snippets:
     (Group names must consist of alphanumeric characters.)
   - Typing a partial group name (e.g., `:p`) suggests matching groups like `:pwsh`.
 
+With `:snp` or a complete group identifier, snippets can match all search terms in any order.
+Matches for the full search text appear before matches for separated terms.
+Whitespace separates terms, and quotation marks stay part of the search text.
+Ordinary input and `:tip` still search for the full text as a single phrase.
+
 Use `Enable-SnippetPredictorKeyHandler` to register PSReadLine bindings.
 Use `Disable-SnippetPredictorKeyHandler` to remove them.
 The key handler command help describes completion, accept handling, history filtering, and cleanup.

@@ -85,6 +85,8 @@ Enable-SnippetPredictorKeyHandler
 
 Registers completion bindings for the default Tab and Shift+Tab chords.
 Type `:` and press Tab to cycle through `:snp` and configured group identifiers.
+Type `:snp log graph` and press Tab to complete a snippet such as `git log --oneline --graph`.
+Matches for the full search text come first.
 
 ### Example 2
 
