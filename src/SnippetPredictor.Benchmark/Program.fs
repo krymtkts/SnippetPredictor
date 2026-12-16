@@ -33,6 +33,7 @@ type Scenario =
     | LiteralKeywords = 16
     | DistributedKeywords = 17
     | MissingLastKeyword = 18
+    | MissingFirstKeyword = 19
 
 module private KeywordQuery =
     let tryGet =
@@ -40,6 +41,7 @@ module private KeywordQuery =
         | Scenario.LiteralKeywords
         | Scenario.DistributedKeywords -> Some "log graph"
         | Scenario.MissingLastKeyword -> Some "log graph missing"
+        | Scenario.MissingFirstKeyword -> Some "missing log graph"
         | _ -> None
 
     let expectedCount count =
@@ -89,6 +91,7 @@ type Fixture(count: int, scenario: Scenario) =
                 | Scenario.Unicode -> [| "égit"; "\U00010400git"; "a\u0301git"; "\U0001F600git"; "git" |]
                 | Scenario.LiteralKeywords -> [| "git log graph"; "unrelated"; "git status"; "git diff"; "git show" |]
                 | Scenario.DistributedKeywords
+                | Scenario.MissingFirstKeyword
                 | Scenario.MissingLastKeyword ->
                     [|
                         "git log graph"
@@ -270,6 +273,7 @@ type CompletionBenchmarks() =
              Scenario.NoMatch,
              Scenario.LiteralKeywords,
              Scenario.DistributedKeywords,
+             Scenario.MissingFirstKeyword,
              Scenario.MissingLastKeyword)>]
     member val Scenario = Scenario.Mixed with get, set
 
