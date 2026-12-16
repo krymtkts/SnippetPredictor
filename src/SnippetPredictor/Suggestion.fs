@@ -94,6 +94,23 @@ module Suggestion =
             HasValidConfiguration: bool
         }
 
+    let inline private iterRankedMatches
+        (matches: struct (int * int) array)
+        count
+        ranksPresent
+        ([<InlineIfLambda>] action: int -> int -> unit)
+        =
+        let mutable outputIndex = 0
+
+        for rank = ExactMatchRank to SubstringMatchRank do
+            if ranksPresent &&& (1 <<< rank) <> 0 then
+                for position = 0 to count - 1 do
+                    let struct (index, candidateRank) = matches[position]
+
+                    if candidateRank = rank then
+                        action outputIndex index
+                        outputIndex <- outputIndex + 1
+
     type Cache() as __ =
 
         let mutable snapshot =
@@ -537,13 +554,8 @@ module Suggestion =
             =
             reserveSuggestions suggestions count
 
-            for rank = ExactMatchRank to SubstringMatchRank do
-                if ranksPresent &&& (1 <<< rank) <> 0 then
-                    for position = 0 to count - 1 do
-                        let struct (index, candidateRank) = matches[position]
-
-                        if candidateRank = rank then
-                            current.Snippets[index] |> snippetToSuggestion leadingInput |> suggestions.Add
+            iterRankedMatches matches count ranksPresent (fun _ index ->
+                current.Snippets[index] |> snippetToSuggestion leadingInput |> suggestions.Add)
 
         let chooseSnippets (current: Snapshot) pred field (suggestions: Generic.List<PredictiveSuggestion>) query =
             if String.IsNullOrEmpty(query) then
@@ -554,10 +566,27 @@ module Suggestion =
 
             suggestions
 
-        let chooseCompletionTexts (current: Snapshot) pred =
+        let unrankedCompletionTexts (current: Snapshot) pred =
             current.Snippets
             |> Seq.choose (fun x -> if pred x then Some x.Snippet else None)
             |> Seq.toArray
+
+        let chooseCompletionTexts (current: Snapshot) pred query =
+            if String.IsNullOrEmpty(query) then
+                unrankedCompletionTexts current pred
+            else
+                let struct (matches, count, ranksPresent) =
+                    collectMatches current pred _.Snippet query
+
+                if count = 0 then
+                    Array.empty
+                else
+                    let texts = Array.zeroCreate count
+
+                    iterRankedMatches matches count ranksPresent (fun position index ->
+                        texts[position] <- current.Snippets[index].Snippet)
+
+                    texts
 
         let completionIdentifierPattern = Regex("^\\s*:([a-zA-Z0-9]*)$")
 
@@ -677,17 +706,12 @@ module Suggestion =
 
         member __.getCompletionTexts(input: string) =
             let current = Volatile.Read(&snapshot)
-            let comparisonType = current.SearchComparison
 
             match input with
-            | Prefix(Snp, input, _) ->
-                (fun (snippet: SnippetEntry) -> snippet.Snippet.Contains(input, comparisonType))
-                |> chooseCompletionTexts current
+            | Prefix(Snp, input, _) -> chooseCompletionTexts current includeAll input
             | Prefix(Tip, _, _) -> Array.empty
             | Prefix(groupId, input, _) when current.Groups.Contains groupId ->
-                (fun (snippet: SnippetEntry) ->
-                    snippet.Group = groupId && snippet.Snippet.Contains(input, comparisonType))
-                |> chooseCompletionTexts current
+                chooseCompletionTexts current (fun snippet -> snippet.Group = groupId) input
             | CompletionIdentifier groupId -> chooseCompletionGroupIds current groupId
             | _ -> Array.empty
 
@@ -697,10 +721,10 @@ module Suggestion =
             if current.HasValidConfiguration then
                 match input with
                 | Prefix(Snp, input, false) when String.IsNullOrEmpty(input) ->
-                    includeAll |> chooseCompletionTexts current
+                    includeAll |> unrankedCompletionTexts current
                 | Prefix(Tip, _, false) -> Array.empty
                 | Prefix(groupId, input, false) when String.IsNullOrEmpty(input) && current.Groups.Contains groupId ->
-                    (fun snippet -> snippet.Group = groupId) |> chooseCompletionTexts current
+                    (fun snippet -> snippet.Group = groupId) |> unrankedCompletionTexts current
                 | _ -> Array.empty
             else
                 Array.empty

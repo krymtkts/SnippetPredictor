@@ -11,6 +11,10 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 - Suggest Command and Pipeline snippets inside supported unfinished PowerShell blocks.
 
+### Changed
+
+- Use the same snippet ranking for Tab completion and the accept handler as for predictions.
+
 ## [0.11.0] - 2026-11-15
 
 ### Added

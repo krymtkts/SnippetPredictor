@@ -85,8 +85,9 @@ Enable-SnippetPredictorKeyHandler -AcceptChord Enter
 ```
 
 The accept chord expands a partial identifier to the first matching complete identifier.
-It replaces a complete identifier with its snippet when one matches.
-When more than one snippet matches, it selects the first prediction.
+With a search term, it inserts the first ranked match that differs from the trimmed input.
+For a complete identifier alone, it inserts the snippet if one matches.
+When more than one snippet matches the identifier alone, it selects the first prediction.
 The line remains open for these operations.
 An exact unknown group identifier remains in the buffer.
 It invokes PSReadLine's `Ding()` action for `Audible` and `None`.
@@ -168,7 +169,7 @@ Plain input, `:snp`, and group searches rank the `Snippet` field; `:tip` ranks t
 Matches with the same rank keep their configuration order.
 Without a search term, snippets keep their configuration order.
 Matching identifiers appear before snippets.
-This ranking doesn't change the candidate order used by completion or accept handlers.
+Tab completion and the accept handler use the same snippet ranking for `:snp` and group searches.
 
 ### Predict after commands and comments
 

@@ -32,7 +32,7 @@ Returns a composable script block for the selected SnippetPredictor action.
 The script block returns `$true` when it handles the current input and `$false` otherwise.
 The caller must use the result to choose fallback behavior.
 
-The completion actions use the same input scope as `Enable-SnippetPredictorKeyHandler`.
+The completion uses the same input scope and candidate order as `Enable-SnippetPredictorKeyHandler`.
 The suggestion actions navigate the prediction ListView.
 
 This command doesn't register or manage a PSReadLine key binding.
