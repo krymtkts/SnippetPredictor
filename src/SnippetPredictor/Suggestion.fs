@@ -140,7 +140,11 @@ module Suggestion =
             offset
 
     [<Struct>]
-    type private SearchQuery = { Text: string; KeywordBoundary: int }
+    type private SearchQuery =
+        {
+            Text: string
+            Terms: struct (int * int) array
+        }
 
     type Cache() as __ =
 
@@ -553,41 +557,48 @@ module Suggestion =
                 if pred snippet then
                     snippet |> snippetToSuggestion "" |> suggestions.Add
 
-        let keywordBoundary (query: string) =
-            let mutable offset = 0
-
-            while offset < query.Length && not (Char.IsWhiteSpace query[offset]) do
-                offset <- offset + 1
-
-            if offset < query.Length then offset else 0
-
         [<TailCall>]
-        let rec matchRemainingKeywords (source: ReadOnlySpan<char>) comparison (query: string) offset =
-            let start = skipWhitespace query offset
-
-            if start = query.Length then
+        let rec matchKeywords (source: ReadOnlySpan<char>) comparison (query: SearchQuery) index =
+            if index = query.Terms.Length then
                 true
             else
-                let finish = keywordEnd query start
+                let struct (start, length) = query.Terms[index]
 
-                if source.Contains(query.AsSpan(start, finish - start), comparison) then
-                    matchRemainingKeywords source comparison query finish
+                if source.Contains(query.Text.AsSpan(start, length), comparison) then
+                    matchKeywords source comparison query (index + 1)
                 else
                     false
 
-        let matchesKeywords (comparison: StringComparison) (query: string) boundary (text: string) =
-            let source = text.AsSpan()
-
-            source.Contains(query.AsSpan(0, boundary), comparison)
-            && matchRemainingKeywords source comparison query boundary
-
-        let literalQuery text = { Text = text; KeywordBoundary = 0 }
+        let literalQuery text = { Text = text; Terms = Array.empty }
 
         let keywordQuery text =
-            {
-                Text = text
-                KeywordBoundary = keywordBoundary text
-            }
+            let firstEnd = keywordEnd text 0
+
+            if firstEnd = 0 || firstEnd = text.Length then
+                literalQuery text
+            else
+                let secondStart = skipWhitespace text firstEnd
+
+                if secondStart = text.Length then
+                    literalQuery text
+                else
+                    let mutable count = 1
+                    let mutable offset = secondStart
+
+                    while offset < text.Length do
+                        count <- count + 1
+                        offset <- offset |> keywordEnd text |> skipWhitespace text
+
+                    let terms = Array.zeroCreate count
+                    terms[0] <- struct (0, firstEnd)
+                    offset <- secondStart
+
+                    for index = 1 to count - 1 do
+                        let finish = keywordEnd text offset
+                        terms[index] <- struct (offset, finish - offset)
+                        offset <- skipWhitespace text finish
+
+                    { Text = text; Terms = terms }
 
         let collectMatches
             (current: Snapshot)
@@ -610,8 +621,8 @@ module Suggestion =
                     let rank =
                         match rank with
                         | ValueNone when
-                            query.KeywordBoundary > 0
-                            && matchesKeywords current.SearchComparison query.Text query.KeywordBoundary text
+                            query.Terms.Length > 0
+                            && matchKeywords (text.AsSpan()) current.SearchComparison query 0
                             ->
                             ValueSome KeywordMatchRank
                         | _ -> rank

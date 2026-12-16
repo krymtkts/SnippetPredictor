@@ -140,6 +140,8 @@ let tests_predictionRanking =
                                 "LOG graph", if sensitive then [||] else [| 2 |]
                                 "'log' graph", [||]
                                 "log graph missing", [||]
+                                "git log graph oneline", [| 2 |]
+                                "git log graph missing", [||]
                                 "log", [| 2 |]
                             |]
                             |> Array.iter (fun (query, indices) ->
