@@ -47,6 +47,51 @@ let tests_predictionRanking =
     testList
         "prediction relevance"
         [
+            test "limits predictions without limiting completion or exact identifier matches" {
+                let texts = Array.init 60 (fun index -> $"git status # {index}")
+
+                withCache false texts (fun cache ->
+                    [| "git"; ":snp git"; ":git git"; ":tip tooltip"; ":snp" |]
+                    |> Array.iter (fun input ->
+                        suggestions input cache
+                        |> Array.map fst
+                        |> Expect.equal $"should limit {input} without changing order" texts[..49])
+
+                    cache.getCompletionTexts ":snp git"
+                    |> Expect.equal "should keep all completion candidates" texts
+
+                    cache.getExactIdentifierSnippetTexts ":snp"
+                    |> Expect.equal "should keep all exact identifier matches" texts)
+            }
+            test "does not promote an inline match beyond the prediction limit" {
+                let ranked = Array.init 50 (fun index -> $"git status # {index}")
+                let texts = Array.append ranked [| ":snp git inline" |]
+
+                withCache false texts (fun cache ->
+                    suggestions ":snp git" cache
+                    |> Array.map fst
+                    |> Expect.equal "should preserve rank rather than promote the inline match" ranked)
+            }
+            test "keeps the preceding command in limited contextual predictions" {
+                let ranked = Array.init 60 (fun index -> $"Write-Output git # {index}")
+                let inlineMatches = [| "GIT status"; "git status" |]
+
+                let texts = Array.append ranked inlineMatches
+
+                let leading = "Write-Host start; "
+
+                withCache false texts (fun cache ->
+                    let context =
+                        System.Management.Automation.Subsystem.Prediction.PredictionContext.Create(leading + "git")
+
+                    cache.getContextualSuggestions context
+                    |> Seq.map _.SuggestionText
+                    |> Seq.toArray
+                    |> Expect.equal
+                        "should preserve the highest ranked candidates and the leading command"
+                        (Array.append inlineMatches ranked[..47]
+                         |> Array.map (fun text -> leading + text)))
+            }
             test "ranks predictions and completions while preserving exact identifier accept order" {
                 let texts =
                     [|
@@ -190,7 +235,10 @@ let tests_predictionRanking =
                         cache
                         |> suggestions "git"
                         |> Array.map fst
-                        |> Expect.equal "should preserve membership and stable ASCII boundary ranks" expected))
+                        |> Expect.equal "should preserve the top ASCII boundary ranks" (Array.truncate 50 expected)
+
+                        cache.getCompletionTexts ":snp git"
+                        |> Expect.equal "should preserve all ASCII boundary ranks in completion" expected))
 
             for sensitive in [ false; true ] do
                 testCase $"finds later word starts with opposite case {sensitive}" (fun () ->
@@ -255,7 +303,9 @@ let tests_predictionRanking =
                         for input in [ "git"; ":snp git"; ":git git" ] do
                             cache
                             |> suggestions input
-                            |> Expect.equal "should retain every rank and duplicate" expected)
+                            |> Expect.equal
+                                "should preserve the highest ranked predictions"
+                                (Array.truncate 50 expected))
             }
 
             test "keeps matching identifiers before unranked snippets" {

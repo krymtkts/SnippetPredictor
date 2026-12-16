@@ -63,6 +63,11 @@ module Suggestion =
     [<Literal>]
     let private SubstringMatchRank = 3
 
+    // NOTE: PSReadLine 2.4.5's ListView holds up to 50 entries across history and predictors.
+    // NOTE: The prediction API does not report the view style, so the limit preserves prediction order rather than favoring InlineView candidates.
+    [<Literal>]
+    let private PredictionLimit = 50
+
     module Disposal =
         [<Literal>]
         let disposed = 1
@@ -504,15 +509,21 @@ module Suggestion =
                 suggestions.Capacity <- suggestions.Count + count
 
         let appendUnrankedSnippets (current: Snapshot) pred (suggestions: Generic.List<PredictiveSuggestion>) =
+            let limit = PredictionLimit - suggestions.Count
             let mutable count = 0
+            let mutable index = 0
 
-            for snippet in current.Snippets do
-                if pred snippet then
+            while count < limit && index < current.Snippets.Length do
+                if pred current.Snippets[index] then
                     count <- count + 1
+
+                index <- index + 1
 
             reserveSuggestions suggestions count
 
-            for snippet in current.Snippets do
+            for position = 0 to index - 1 do
+                let snippet = current.Snippets[position]
+
                 if pred snippet then
                     snippet |> snippetToSuggestion "" |> suggestions.Add
 
@@ -552,10 +563,12 @@ module Suggestion =
             count
             ranksPresent
             =
-            reserveSuggestions suggestions count
+            let limit = min count (PredictionLimit - suggestions.Count)
+            reserveSuggestions suggestions limit
 
-            iterRankedMatches matches count ranksPresent (fun _ index ->
-                current.Snippets[index] |> snippetToSuggestion leadingInput |> suggestions.Add)
+            iterRankedMatches matches count ranksPresent (fun position index ->
+                if position < limit then
+                    current.Snippets[index] |> snippetToSuggestion leadingInput |> suggestions.Add)
 
         let chooseSnippets (current: Snapshot) pred field (suggestions: Generic.List<PredictiveSuggestion>) query =
             if String.IsNullOrEmpty(query) then
@@ -660,7 +673,9 @@ module Suggestion =
                 let suggestions = Generic.List<PredictiveSuggestion>()
 
                 if not hasSeparator && String.IsNullOrWhiteSpace(input) then
-                    chooseGroupIds current groupId |> Seq.iter suggestions.Add
+                    chooseGroupIds current groupId
+                    |> Seq.truncate PredictionLimit
+                    |> Seq.iter suggestions.Add
 
                 input |> chooseSnippets current pred field suggestions
             | NoPrefix input ->

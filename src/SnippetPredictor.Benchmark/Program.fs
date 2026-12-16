@@ -163,7 +163,9 @@ type Fixture(count: int, scenario: Scenario) =
             | null -> 0
             | entries -> entries.Count
 
-        if cached.Count <> expected || predictedCount <> expected then
+        let expectedPredictions = min expected 50
+
+        if cached.Count <> expectedPredictions || predictedCount <> expectedPredictions then
             invalidOp "Benchmark fixture returned an unexpected number of candidates."
 
     do
