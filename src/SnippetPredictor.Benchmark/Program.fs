@@ -34,12 +34,14 @@ type Scenario =
     | DistributedKeywords = 17
     | MissingLastKeyword = 18
     | MissingFirstKeyword = 19
+    | DistinctDistributedKeywords = 20
 
 module private KeywordQuery =
     let tryGet =
         function
         | Scenario.LiteralKeywords
-        | Scenario.DistributedKeywords -> Some "log graph"
+        | Scenario.DistributedKeywords
+        | Scenario.DistinctDistributedKeywords -> Some "log graph"
         | Scenario.MissingLastKeyword -> Some "log graph missing"
         | Scenario.MissingFirstKeyword -> Some "missing log graph"
         | _ -> None
@@ -47,7 +49,8 @@ module private KeywordQuery =
     let expectedCount count =
         function
         | Scenario.LiteralKeywords -> count / 5
-        | Scenario.DistributedKeywords -> count * 4 / 5
+        | Scenario.DistributedKeywords
+        | Scenario.DistinctDistributedKeywords -> count * 4 / 5
         | _ -> 0
 
 type Fixture(count: int, scenario: Scenario) =
@@ -91,6 +94,7 @@ type Fixture(count: int, scenario: Scenario) =
                 | Scenario.Unicode -> [| "égit"; "\U00010400git"; "a\u0301git"; "\U0001F600git"; "git" |]
                 | Scenario.LiteralKeywords -> [| "git log graph"; "unrelated"; "git status"; "git diff"; "git show" |]
                 | Scenario.DistributedKeywords
+                | Scenario.DistinctDistributedKeywords
                 | Scenario.MissingFirstKeyword
                 | Scenario.MissingLastKeyword ->
                     [|
@@ -112,7 +116,10 @@ type Fixture(count: int, scenario: Scenario) =
 
                     {|
                         Snippet =
-                            if scenario = Scenario.DistinctMatches then
+                            if
+                                scenario = Scenario.DistinctMatches
+                                || scenario = Scenario.DistinctDistributedKeywords
+                            then
                                 $"{text} # {index}"
                             else
                                 text
