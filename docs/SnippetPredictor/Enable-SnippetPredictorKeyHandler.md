@@ -37,7 +37,8 @@ Use `-NextChord` and `-PreviousChord` to select other chords.
 
 The handlers accept `:` or a partial identifier.
 They complete `:snp` and matching group identifiers.
-After a complete identifier, they complete matching snippets.
+After a complete identifier, they complete snippets in configuration order.
+If you enter a search term, they rank matches in the same order as SnippetPredictor predictions.
 The `:tip` identifier isn't included.
 
 Repeated Tab or Shift+Tab presses cycle through matching candidates.
@@ -51,8 +52,10 @@ Unsupported input delegates to standard PSReadLine completion.
 
 Specify `-AcceptChord` to register an accept handler.
 For a partial identifier, it replaces the command line with the first matching complete identifier.
-For a complete identifier with one matching snippet, it replaces the command line with that snippet.
-When more than one snippet matches a complete identifier, it invokes `NextSuggestion`.
+With a search term, it replaces the line with the first ranked match.
+It skips matches identical to the trimmed input.
+If a complete identifier alone matches one snippet, it replaces the line with that snippet.
+If the identifier alone matches two or more snippets, it invokes `NextSuggestion`.
 This selects the first item in the prediction ListView.
 Replacement and prediction selection leave the line open.
 An exact unknown group identifier such as `:unknown` leaves the line open.
