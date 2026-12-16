@@ -29,6 +29,7 @@ type Scenario =
     | AlternatingRepeated = 13
     | AlternatingInternalTail = 14
     | AlternatingMiddleTail = 15
+    | DistinctMatches = 16
 
 type Fixture(count: int, scenario: Scenario) =
     let directory = Directory.CreateTempSubdirectory("SnippetPredictor.Benchmark.")
@@ -77,7 +78,11 @@ type Fixture(count: int, scenario: Scenario) =
                             samples[index % samples.Length]
 
                     {|
-                        Snippet = text
+                        Snippet =
+                            if scenario = Scenario.DistinctMatches then
+                                $"{text} # {index}"
+                            else
+                                text
                         Tooltip =
                             if
                                 scenario = Scenario.InternalTail
