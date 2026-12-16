@@ -42,6 +42,12 @@ module private KeywordQuery =
         | Scenario.MissingLastKeyword -> Some "log graph missing"
         | _ -> None
 
+    let expectedCount count =
+        function
+        | Scenario.LiteralKeywords -> count / 5
+        | Scenario.DistributedKeywords -> count * 4 / 5
+        | _ -> 0
+
 type Fixture(count: int, scenario: Scenario) =
     let directory = Directory.CreateTempSubdirectory("SnippetPredictor.Benchmark.")
     let path = Path.Combine(directory.FullName, ".snippet-predictor.json")
@@ -168,17 +174,20 @@ type Fixture(count: int, scenario: Scenario) =
                 KeywordQuery.tryGet scenario |> Option.defaultValue "git"
 
         let expected =
-            entries
-            |> Array.filter (fun entry ->
-                let text =
-                    if scenario = Scenario.Tooltip then
-                        entry.Tooltip
-                    else
-                        entry.Snippet
+            match KeywordQuery.tryGet scenario with
+            | Some _ -> KeywordQuery.expectedCount count scenario
+            | None ->
+                entries
+                |> Array.filter (fun entry ->
+                    let text =
+                        if scenario = Scenario.Tooltip then
+                            entry.Tooltip
+                        else
+                            entry.Snippet
 
-                (scenario <> Scenario.Group || entry.Group = "git")
-                && text.Contains(query, StringComparison.OrdinalIgnoreCase))
-            |> Array.length
+                    (scenario <> Scenario.Group || entry.Group = "git")
+                    && text.Contains(query, StringComparison.OrdinalIgnoreCase))
+                |> Array.length
 
         let cached = cache.getPredictiveSuggestions input
 
@@ -280,14 +289,7 @@ type CompletionBenchmarks() =
             | Scenario.NoMatch -> " missing", 0
             | scenario ->
                 match KeywordQuery.tryGet scenario with
-                | Some query ->
-                    let expected =
-                        if scenario = Scenario.MissingLastKeyword then
-                            0
-                        else
-                            count / 5
-
-                    $" {query}", expected
+                | Some query -> $" {query}", KeywordQuery.expectedCount count scenario
                 | None -> invalidOp "Unsupported completion scenario."
 
         input <- this.Identifier + query
