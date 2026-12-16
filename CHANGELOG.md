@@ -14,6 +14,7 @@ This project uses prerelease versions such as 0.1.0-alpha.
 ### Changed
 
 - Use the same snippet ranking for Tab completion and the accept handler as for predictions.
+- Limit predictions to 50 results to match the capacity of PSReadLine's ListView. Tab completion and accept handling still search all matching snippets.
 
 ## [0.11.0] - 2026-11-15
 
