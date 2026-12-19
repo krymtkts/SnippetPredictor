@@ -7,6 +7,8 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-19
+
 ### Added
 
 - Suggest Command and Pipeline snippets inside supported unfinished PowerShell blocks.
@@ -16,6 +18,7 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 - Use the same snippet ranking for Tab completion and the accept handler as for predictions.
 - Limit predictions to 50 results to match the capacity of PSReadLine's ListView. Tab completion and accept handling still search all matching snippets.
+- Bump FSharp.Core to 11.0.102.
 
 ## [0.11.0] - 2026-11-15
 
@@ -175,7 +178,8 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 ---
 
-[Unreleased]: https://github.com/krymtkts/SnippetPredictor/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/krymtkts/SnippetPredictor/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/krymtkts/SnippetPredictor/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/krymtkts/SnippetPredictor/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/krymtkts/SnippetPredictor/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/krymtkts/SnippetPredictor/compare/v0.8.0...v0.9.0

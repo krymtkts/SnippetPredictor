@@ -12,7 +12,7 @@
     RootModule = 'SnippetPredictor.dll'
 
     # Version number of this module.
-    ModuleVersion = '0.11.0'
+    ModuleVersion = '0.12.0'
 
     # Supported PSEditions
     CompatiblePSEditions = @(
@@ -126,6 +126,19 @@
             # ReleaseNotes of this module
 
             ReleaseNotes = @'
+## [0.12.0] - 2026-12-19
+
+### Added
+
+- Suggest Command and Pipeline snippets inside supported unfinished PowerShell blocks.
+- Support multi-keyword searches with `:snp` and group identifiers.
+
+### Changed
+
+- Use the same snippet ranking for Tab completion and the accept handler as for predictions.
+- Limit predictions to 50 results to match the capacity of PSReadLine's ListView. Tab completion and accept handling still search all matching snippets.
+- Bump FSharp.Core to 11.0.102.
+
 ## [0.11.0] - 2026-11-15
 
 ### Added
@@ -152,23 +165,6 @@
 ### Fixed
 
 - Reject duplicate configuration keys using case-insensitive name comparison.
-
-## [0.9.0] - 2026-09-27
-
-### Added
-
-- Keep unknown group identifiers from executing with `-AcceptChord` and notify users with a bell.
-
-### Changed
-
-- Sort group identifier suggestions in ordinal order.
-- Treat `SNIPPET_PREDICTOR_CONFIG` values consisting of whitespace as unset.
-
-### Fixed
-
-- Reject null entries and missing, null, empty, or blank `Snippet` values. Treat missing or null `Tooltip` values as empty strings and include JSON paths in diagnostics.
-- Surface snippet configuration file read failures as diagnostics.
-- Reject null, empty, or all-whitespace values for `NextChord` and `PreviousChord`.
 
 Full CHANGELOG: https://github.com/krymtkts/SnippetPredictor/blob/main/CHANGELOG.md
 '@
