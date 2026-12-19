@@ -2,15 +2,13 @@ namespace SnippetPredictor
 
 module Suggestion =
 
-#if DEBUG
-    module Disposal =
+    module internal Disposal =
         type Flag =
             new: unit -> Flag
             member IsDisposed: bool with get
             member TryMarkDisposed: unit -> bool
             member IfNotDisposed: f: (unit -> unit) -> unit
             member IfDisposed: f: (unit -> unit) -> unit
-#endif
 
     type Cache =
         interface System.IDisposable

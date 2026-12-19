@@ -665,7 +665,6 @@ let tests_Dispose =
 
         ]
 
-#if DEBUG
 [<Tests>]
 let tests_Disposal =
     // NOTE: for coverage.
@@ -1047,7 +1046,6 @@ module getSnippet =
                 }
 
             ]
-#endif
 
 module getPredictiveSuggestions =
     open System.Management.Automation.Subsystem.Prediction
