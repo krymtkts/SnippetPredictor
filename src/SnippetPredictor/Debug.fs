@@ -1,10 +1,11 @@
 ﻿namespace SnippetPredictor
 
 open System
+open System.Diagnostics
 open System.IO
 
 [<AutoOpen>]
-module Debug =
+module internal Debug =
     open System.Runtime.CompilerServices
     open System.Runtime.InteropServices
 
@@ -18,9 +19,10 @@ module Debug =
 
     [<AbstractClass; Sealed>]
     type Logger =
+        [<Conditional("DEBUG")>]
         static member LogFile
             (
-                res,
+                res: string list,
                 [<Optional; DefaultParameterValue(""); CallerMemberName>] caller: string,
                 [<CallerFilePath; Optional; DefaultParameterValue("")>] path: string,
                 [<CallerLineNumber; Optional; DefaultParameterValue(0)>] line: int

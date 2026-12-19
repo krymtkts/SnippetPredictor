@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Compile Include="Debug.fs" Condition=" '$(Configuration)' == 'Debug' " />
+    <Compile Include="Debug.NoOp.fs" Condition=" '$(Configuration)' != 'Debug' " />
     <Compile Include="Data.fs" />
     <Compile Include="Config.fsi" />
     <Compile Include="Config.fs" />

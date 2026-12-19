@@ -264,15 +264,13 @@ module Suggestion =
                     try
                         do! semaphore.WaitAsync(cancellationToken)
                         acquired <- true
-#if DEBUG
                         Logger.LogFile [ "Snippet refresh started." ]
-#endif
 
                         let! result = parseSnippetFile path
                         let previous = Volatile.Read(&snapshot)
                         let next = createSnapshot previous result
                         Interlocked.Exchange(&snapshot, next) |> ignore
-#if DEBUG
+
                         Logger.LogFile
                             [
                                 $"""Snippet snapshot updated: {match result with
@@ -280,16 +278,10 @@ module Suggestion =
                                                                | ConfigState.Empty -> "Empty."
                                                                | ConfigState.Invalid _ -> "Invalid."}"""
                             ]
-#endif
                     with
                     | :? OperationCanceledException
                     | :? ObjectDisposedException -> ()
-                    | e ->
-#if DEBUG
-                        Logger.LogFile [ $"Snippet refresh failed: {e.GetType().Name}." ]
-#else
-                        ()
-#endif
+                    | e -> Logger.LogFile [ $"Snippet refresh failed: {e.GetType().Name}." ]
                 finally
                     if acquired then
                         try
@@ -311,13 +303,7 @@ module Suggestion =
                     with
                     | :? ObjectDisposedException
                     | :? OperationCanceledException -> ()
-                    | e ->
-#if DEBUG
-                        Logger.LogFile [ $"Guarded timer callback failed: {e.GetType().Name}." ]
-#else
-                        ()
-#endif
-                ),
+                    | e -> Logger.LogFile [ $"Guarded timer callback failed: {e.GetType().Name}." ]),
                 null,
                 Timeout.Infinite,
                 Timeout.Infinite
@@ -361,9 +347,7 @@ module Suggestion =
 
         let handleRefresh (e: FileSystemEventArgs) =
             disposed.IfNotDisposed(fun () ->
-#if DEBUG
                 Logger.LogFile [ $"Snippet file notification: {e.ChangeType}." ]
-#endif
                 scheduleDebouncedRefresh e.FullPath)
 
         let rec startFileWatchingEvent (directory: string) =
@@ -383,19 +367,14 @@ module Suggestion =
                     if Object.ReferenceEquals(Volatile.Read(&watcher), w) then
                         if tryRemoveCurrentWatcher w then
                             scheduleWatcherRestart directory
-#if DEBUG
                             Logger.LogFile [ $"Snippet watcher restart requested: {e.GetException().GetType().Name}." ]
-#endif
 
                 if disposed.IsDisposed then
                     // NOTE: Dispose immediately if already disposed.
                     disposeWatcher w
                 else
                     exchangeAndDisposeWatcher w
-#if DEBUG
-                    Logger.LogFile [ "Snippet watcher registered." ]
-#endif
-            )
+                    Logger.LogFile [ "Snippet watcher registered." ])
 
         do
             // NOTE: Assign after definition to avoid forward-reference issues.
