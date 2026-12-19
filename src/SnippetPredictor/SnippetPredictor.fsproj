@@ -21,6 +21,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SnippetPredictor.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="Debug.fs" Condition=" '$(Configuration)' == 'Debug' " />
     <Compile Include="Data.fs" />
     <Compile Include="Config.fsi" />
