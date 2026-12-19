@@ -1,39 +1,52 @@
 ﻿namespace SnippetPredictor
 
 open System
+open System.Diagnostics
 open System.IO
 
 [<AutoOpen>]
-module Debug =
+module internal Debug =
     open System.Runtime.CompilerServices
     open System.Runtime.InteropServices
 
-    let lockObj = new obj ()
+    let private lockObj = new obj ()
 
-    [<Literal>]
-    let logPath = "./debug.log"
+    let private logPath =
+        match Environment.GetEnvironmentVariable("SNIPPET_PREDICTOR_DEBUG_LOG") with
+        | null -> None
+        | path when Path.IsPathFullyQualified(path) -> Some path
+        | _ -> None
 
     [<AbstractClass; Sealed>]
     type Logger =
+        [<Conditional("DEBUG")>]
         static member LogFile
             (
-                res,
+                res: string list,
                 [<Optional; DefaultParameterValue(""); CallerMemberName>] caller: string,
                 [<CallerFilePath; Optional; DefaultParameterValue("")>] path: string,
                 [<CallerLineNumber; Optional; DefaultParameterValue(0)>] line: int
             ) =
 
-            // NOTE: lock to avoid another process error when dotnet test.
-            lock lockObj (fun () ->
-                use sw = new StreamWriter(logPath, true)
+            match logPath with
+            | None -> ()
+            | Some logPath ->
+                try
+                    lock lockObj (fun () ->
+                        use sw = new StreamWriter(logPath, true)
 
-                res
-                |> List.iter (
-                    fprintfn
-                        sw
-                        "[%s] %s at %d %s <%A>"
-                        (DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz"))
-                        path
-                        line
-                        caller
-                ))
+                        res
+                        |> List.iter (
+                            fprintfn
+                                sw
+                                "[%s] %s at %d %s <%A>"
+                                (DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz"))
+                                path
+                                line
+                                caller
+                        ))
+                with
+                | :? IOException
+                | :? UnauthorizedAccessException
+                | :? ArgumentException
+                | :? NotSupportedException -> ()

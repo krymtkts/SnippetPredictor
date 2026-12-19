@@ -264,41 +264,30 @@ module Suggestion =
                     try
                         do! semaphore.WaitAsync(cancellationToken)
                         acquired <- true
-#if DEBUG
-                        Logger.LogFile [ "Refreshing snippets." ]
-#endif
+                        Logger.LogFile [ "Snippet refresh started." ]
 
                         let! result = parseSnippetFile path
                         let previous = Volatile.Read(&snapshot)
                         let next = createSnapshot previous result
                         Interlocked.Exchange(&snapshot, next) |> ignore
-#if DEBUG
-                        Logger.LogFile [ "Refreshed snippets." ]
-#endif
+
+                        Logger.LogFile
+                            [
+                                $"""Snippet snapshot updated: {match result with
+                                                               | ConfigState.Valid _ -> "Valid."
+                                                               | ConfigState.Empty -> "Empty."
+                                                               | ConfigState.Invalid _ -> "Invalid."}"""
+                            ]
                     with
                     | :? OperationCanceledException
-                    | :? ObjectDisposedException ->
-#if DEBUG
-                        Logger.LogFile [ $"Operation canceled or object disposed while refreshing snippets." ]
-#else
-                        ()
-#endif
-                    | e ->
-#if DEBUG
-                        Logger.LogFile [ $"Unexpected error occurred while refreshing snippets: {e.Message}" ]
-#else
-                        ()
-#endif
+                    | :? ObjectDisposedException -> ()
+                    | e -> Logger.LogFile [ $"Snippet refresh failed: {e.GetType().Name}." ]
                 finally
                     if acquired then
                         try
                             semaphore.Release() |> ignore
                         with :? ObjectDisposedException ->
-#if DEBUG
-                            Logger.LogFile [ $"Semaphore was disposed while releasing." ]
-#else
                             ()
-#endif
 
             }
             |> ignore
@@ -314,16 +303,7 @@ module Suggestion =
                     with
                     | :? ObjectDisposedException
                     | :? OperationCanceledException -> ()
-                    | e ->
-#if DEBUG
-                        Logger.LogFile
-                            [
-                                $"Unexpected error occurred while running guarded timer callback: {e.Message}"
-                            ]
-#else
-                        ()
-#endif
-                ),
+                    | e -> Logger.LogFile [ $"Guarded timer callback failed: {e.GetType().Name}." ]),
                 null,
                 Timeout.Infinite,
                 Timeout.Infinite
@@ -367,12 +347,7 @@ module Suggestion =
 
         let handleRefresh (e: FileSystemEventArgs) =
             disposed.IfNotDisposed(fun () ->
-#if DEBUG
-                Logger.LogFile
-                    [
-                        e.ChangeType.ToString(), sprintf "Snippets are refreshed due to file change: %s" e.FullPath
-                    ]
-#endif
+                Logger.LogFile [ $"Snippet file notification: {e.ChangeType}." ]
                 scheduleDebouncedRefresh e.FullPath)
 
         let rec startFileWatchingEvent (directory: string) =
@@ -388,23 +363,18 @@ module Suggestion =
 
                 w.Error.Add
                 <| fun e ->
-#if DEBUG
-                    Logger.LogFile [ $"Error occurred in file watching event: {e.GetException().Message}" ]
-#endif
                     // NOTE: Only the currently registered watcher instance may restart.
                     if Object.ReferenceEquals(Volatile.Read(&watcher), w) then
                         if tryRemoveCurrentWatcher w then
                             scheduleWatcherRestart directory
+                            Logger.LogFile [ $"Snippet watcher restart requested: {e.GetException().GetType().Name}." ]
 
                 if disposed.IsDisposed then
                     // NOTE: Dispose immediately if already disposed.
                     disposeWatcher w
                 else
                     exchangeAndDisposeWatcher w
-#if DEBUG
-                Logger.LogFile [ "Started file watching event." ]
-#endif
-            )
+                    Logger.LogFile [ "Snippet watcher registered." ])
 
         do
             // NOTE: Assign after definition to avoid forward-reference issues.
@@ -780,10 +750,6 @@ module Suggestion =
             match input with
             | Empty -> Generic.List<PredictiveSuggestion>()
             | Prefix(groupId, input, hasSeparator) ->
-#if DEBUG
-                Logger.LogFile [ $"group:'{groupId}' input: '{input}'" ]
-#endif
-
                 let pred, field =
                     match groupId with
                     | Snp -> includeAll, (fun (snippet: SnippetEntry) -> snippet.Snippet)
