@@ -1,3 +1,17 @@
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'rankingConfigBytes',
+    Justification = 'BeforeAll saves the fixture bytes that AfterAll restores.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'historyConfigBytes',
+    Justification = 'BeforeAll saves the fixture bytes that AfterAll restores.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'historySetter',
+    Justification = 'BeforeAll resolves the command that AfterEach uses to restore the history handler.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'originalHistoryHandler',
+    Justification = 'BeforeEach captures the handler that It and AfterEach use.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'originalConfigPath',
+    Justification = 'BeforeAll saves the configuration path that AfterAll restores.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'originalConfigBytes',
+    Justification = 'BeforeAll saves the fixture bytes that AfterAll restores.')]
+param ()
+
 Describe 'SnippetPredictor' {
     Context 'SnippetPredictor module' {
         It 'Given the SnippetPredictor module, it should have a nonzero version' {

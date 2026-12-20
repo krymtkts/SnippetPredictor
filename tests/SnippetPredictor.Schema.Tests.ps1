@@ -1,3 +1,15 @@
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'cases',
+    Justification = 'BeforeDiscovery defines the cases used by It.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'schemaPath',
+    Justification = 'BeforeAll defines the packaged schema path used by It.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'sourceSchemaPath',
+    Justification = 'BeforeAll defines the source schema path used by It.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'metaSchemaPath',
+    Justification = 'BeforeAll defines the meta-schema path used by It.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'configPath',
+    Justification = 'BeforeAll defines the configuration path used by It.')]
+param ()
+
 BeforeDiscovery {
     $cases = @(
         @{ Name = 'omitted settings'; Json = '{}'; Valid = $true }
