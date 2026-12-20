@@ -7,7 +7,28 @@
         'PSUseConsistentWhitespace',
         'PSUseConsistentIndentation',
         'PSAlignAssignmentStatement',
-        'PSUseCorrectCasing'
+        'PSUseCorrectCasing',
+
+        # NOTE: Selected warning and error rules from the PSScriptAnalyzer 1.25.0 PSGallery preset.
+        # https://github.com/PowerShell/PSScriptAnalyzer/blob/1.25.0/Engine/Settings/PSGallery.psd1
+        'PSAvoidDefaultValueSwitchParameter',
+        'PSAvoidGlobalVars',
+        'PSAvoidUsingCmdletAliases',
+        'PSAvoidUsingComputerNameHardcoded',
+        'PSAvoidUsingEmptyCatchBlock',
+        'PSAvoidUsingInvokeExpression',
+        'PSAvoidUsingPlainTextForPassword',
+        'PSAvoidUsingWMICmdlet',
+        'PSMissingModuleManifestField',
+        'PSReservedCmdletChar',
+        'PSReservedParams',
+        'PSShouldProcess',
+        'PSUseApprovedVerbs',
+        'PSUseCmdletCorrectly',
+        'PSUseDeclaredVarsMoreThanAssignments',
+        'PSUsePSCredentialType',
+        'PSUseShouldProcessForStateChangingFunctions',
+        'PSUseSingularNouns'
     )
 
     Rules = @{

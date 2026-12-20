@@ -1,3 +1,17 @@
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'rankingConfigBytes',
+    Justification = 'BeforeAll saves the fixture bytes that AfterAll restores.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'historyConfigBytes',
+    Justification = 'BeforeAll saves the fixture bytes that AfterAll restores.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'historySetter',
+    Justification = 'BeforeAll resolves the command that AfterEach uses to restore the history handler.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'originalHistoryHandler',
+    Justification = 'BeforeEach captures the handler that It and AfterEach use.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'originalConfigPath',
+    Justification = 'BeforeAll saves the configuration path that AfterAll restores.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'originalConfigBytes',
+    Justification = 'BeforeAll saves the fixture bytes that AfterAll restores.')]
+param ()
+
 Describe 'SnippetPredictor' {
     Context 'SnippetPredictor module' {
         It 'Given the SnippetPredictor module, it should have a nonzero version' {
@@ -120,7 +134,7 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ':fs'; Cursor = 3 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates {
+                    Mock Get-SnippetPredictorAcceptCandidate {
                         [pscustomobject]@{
                             IsExactIdentifier = $true
                             Texts = @('Get-ChildItem')
@@ -132,7 +146,7 @@ Describe 'SnippetPredictor' {
 
                     & $script:SnippetPredictorAcceptHandler 'accept-key' 'accept-arg'
 
-                    Should -Invoke Get-SnippetPredictorAcceptCandidates -Times 1 -Exactly -ParameterFilter {
+                    Should -Invoke Get-SnippetPredictorAcceptCandidate -Times 1 -Exactly -ParameterFilter {
                         $Line -ceq ':fs'
                     }
                     Should -Invoke Invoke-SnippetPredictorReplace -Times 1 -Exactly -ParameterFilter {
@@ -152,7 +166,7 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = $Identifier; Cursor = $Identifier.Length }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates {
+                    Mock Get-SnippetPredictorAcceptCandidate {
                         [pscustomobject]@{
                             IsExactIdentifier = $true
                             Texts = @('Get-ChildItem', 'Set-Location')
@@ -176,7 +190,7 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ':sn'; Cursor = 3 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates {
+                    Mock Get-SnippetPredictorAcceptCandidate {
                         [pscustomobject]@{
                             IsExactIdentifier = $false
                             Texts = @(':snp')
@@ -202,7 +216,7 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ':s'; Cursor = 2 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates {
+                    Mock Get-SnippetPredictorAcceptCandidate {
                         [pscustomobject]@{
                             IsExactIdentifier = $false
                             Texts = @(':shell', ':snp')
@@ -228,7 +242,7 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ':tip'; Cursor = 4 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates {
+                    Mock Get-SnippetPredictorAcceptCandidate {
                         [pscustomobject]@{
                             IsExactIdentifier = $false
                             Texts = @()
@@ -252,7 +266,7 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ':unknown'; Cursor = 8 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates {
+                    Mock Get-SnippetPredictorAcceptCandidate {
                         [pscustomobject]@{
                             IsExactIdentifier = $false
                             IsUnknownGroupIdentifier = $true
@@ -277,14 +291,14 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ''; Cursor = 0 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates
+                    Mock Get-SnippetPredictorAcceptCandidate
                     Mock Invoke-SnippetPredictorReplace
                     Mock Invoke-SnippetPredictorNextSuggestion
                     Mock Invoke-SnippetPredictorAcceptLine
 
                     & $script:SnippetPredictorAcceptHandler 'accept-key' 'accept-arg'
 
-                    Should -Not -Invoke Get-SnippetPredictorAcceptCandidates
+                    Should -Not -Invoke Get-SnippetPredictorAcceptCandidate
                     Should -Invoke Invoke-SnippetPredictorAcceptLine -Times 1 -Exactly -ParameterFilter {
                         $Key -ceq 'accept-key' -and $Arg -ceq 'accept-arg'
                     }
@@ -297,14 +311,14 @@ Describe 'SnippetPredictor' {
                     Mock Get-SnippetPredictorBufferState {
                         [pscustomobject]@{ Line = ':snp'; Cursor = 2 }
                     }
-                    Mock Get-SnippetPredictorAcceptCandidates
+                    Mock Get-SnippetPredictorAcceptCandidate
                     Mock Invoke-SnippetPredictorReplace
                     Mock Invoke-SnippetPredictorNextSuggestion
                     Mock Invoke-SnippetPredictorAcceptLine
 
                     & $script:SnippetPredictorAcceptHandler 'accept-key' 'accept-arg'
 
-                    Should -Not -Invoke Get-SnippetPredictorAcceptCandidates
+                    Should -Not -Invoke Get-SnippetPredictorAcceptCandidate
                     Should -Invoke Invoke-SnippetPredictorAcceptLine -Times 1 -Exactly -ParameterFilter {
                         $Key -ceq 'accept-key' -and $Arg -ceq 'accept-arg'
                     }
@@ -525,14 +539,14 @@ Describe 'SnippetPredictor' {
             } {
                 $script:SnippetPredictorKeyHandlerBindings = @()
 
-                Mock Remove-SnippetPredictorKeyHandlerBindings
+                Mock Clear-SnippetPredictorKeyHandlerBinding
                 Mock Set-PSReadLineKeyHandler
 
                 $parameters = @{}
                 $parameters[$ChordParameter] = $InvalidChord
                 { Enable-SnippetPredictorKeyHandler @parameters } | Should -Throw
 
-                Should -Not -Invoke Remove-SnippetPredictorKeyHandlerBindings
+                Should -Not -Invoke Clear-SnippetPredictorKeyHandlerBinding
                 Should -Not -Invoke Set-PSReadLineKeyHandler
             }
         }
@@ -1108,7 +1122,7 @@ Describe 'SnippetPredictor' {
             Enable-SnippetPredictorKeyHandler -ExcludeSnippetsFromHistory
             InModuleScope SnippetPredictor.PSReadLine {
                 $script:keyCleanupFails = $true
-                Mock Remove-SnippetPredictorKeyHandlerBindings {
+                Mock Clear-SnippetPredictorKeyHandlerBinding {
                     if ($script:keyCleanupFails) { throw 'key cleanup failed' }
                     $script:SnippetPredictorKeyHandlerBindings = @()
                 }
@@ -1135,7 +1149,7 @@ Describe 'SnippetPredictor' {
                     [System.Management.Automation.ErrorCategory]::InvalidOperation,
                     'original target'
                 )
-                Mock Remove-SnippetPredictorKeyHandlerBindings {
+                Mock Clear-SnippetPredictorKeyHandlerBinding {
                     if ($script:cleanupFailure -ceq 'bindings') { throw $script:sourceCleanupError }
                 }
                 Mock Remove-SnippetPredictorHistoryFilter {
@@ -1148,7 +1162,7 @@ Describe 'SnippetPredictor' {
                     $caught.FullyQualifiedErrorId | Should -Match '^OriginalCleanupError'
                     $caught.CategoryInfo.Category | Should -Be $script:sourceCleanupError.CategoryInfo.Category
                     $caught.TargetObject | Should -Be 'original target'
-                    Should -Invoke Remove-SnippetPredictorKeyHandlerBindings -Times 1 -Exactly
+                    Should -Invoke Clear-SnippetPredictorKeyHandlerBinding -Times 1 -Exactly
                     Should -Invoke Remove-SnippetPredictorHistoryFilter -Times 1 -Exactly
                 }
                 finally {
@@ -1175,7 +1189,7 @@ Describe 'SnippetPredictor' {
                     [System.Management.Automation.ErrorCategory]::InvalidArgument,
                     'history target'
                 )
-                Mock Remove-SnippetPredictorKeyHandlerBindings {
+                Mock Clear-SnippetPredictorKeyHandlerBinding {
                     if ($script:cleanupFailure -ceq 'both') { throw $script:bindingCleanupError }
                 }
                 Mock Remove-SnippetPredictorHistoryFilter {
@@ -1193,7 +1207,7 @@ Describe 'SnippetPredictor' {
                     $caught.TargetObject[1].FullyQualifiedErrorId | Should -Be 'OriginalHistoryError'
                     $caught.TargetObject[0].TargetObject | Should -Be 'binding target'
                     $caught.TargetObject[1].TargetObject | Should -Be 'history target'
-                    Should -Invoke Remove-SnippetPredictorKeyHandlerBindings -Times 1 -Exactly
+                    Should -Invoke Clear-SnippetPredictorKeyHandlerBinding -Times 1 -Exactly
                     Should -Invoke Remove-SnippetPredictorHistoryFilter -Times 1 -Exactly
                 }
                 finally {

@@ -1,3 +1,13 @@
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'ChangelogPath',
+    Justification = 'psake exposes this property to the Lint and ReleaseNotes tasks.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'FullChangelogUrl',
+    Justification = 'psake exposes this property to the ReleaseNotes task.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'ModuleManifest',
+    Justification = 'psake exposes this property to the ReleaseNotes task.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'set',
+    Justification = 'ForEach-Object initializes the set in Begin and consumes it in Process and End.')]
+param ()
+
 Properties {
     if (-not $Stage) {
         $Stage = 'Debug'
