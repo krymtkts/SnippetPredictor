@@ -143,7 +143,7 @@ function Get-SnippetPredictorBufferState {
     }
 }
 
-function Get-SnippetPredictorAcceptCandidates {
+function Get-SnippetPredictorAcceptCandidate {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -246,7 +246,7 @@ function Invoke-SnippetPredictorAcceptKeyHandler {
         return $false
     }
 
-    $candidates = Get-SnippetPredictorAcceptCandidates -Line $line
+    $candidates = Get-SnippetPredictorAcceptCandidate -Line $line
 
     if ($candidates.IsExactIdentifier -and $candidates.Texts.Count -gt 1) {
         Invoke-SnippetPredictorNextSuggestion -Key $Key -Arg $Arg
@@ -332,6 +332,8 @@ function Test-SnippetPredictorKeyHandlerBinding {
 
 function Remove-SnippetPredictorKeyHandlerBinding {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Internal cleanup restores a session binding without prompting.')]
     param(
         [Parameter(Mandatory)]
         [pscustomobject] $Binding
@@ -357,8 +359,10 @@ function Remove-SnippetPredictorKeyHandlerBinding {
     }
 }
 
-function Remove-SnippetPredictorKeyHandlerBindings {
+function Clear-SnippetPredictorKeyHandlerBinding {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Internal cleanup can run during module removal and must not prompt.')]
     param()
 
     $remainingBindings = [System.Collections.Generic.List[object]]::new()
@@ -384,6 +388,8 @@ function Remove-SnippetPredictorKeyHandlerBindings {
 
 function New-SnippetPredictorKeyHandler {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Returns a script block without registering a PSReadLine binding.')]
     param(
         [ValidateSet(
             'TabCompleteNext',
@@ -412,6 +418,8 @@ function New-SnippetPredictorKeyHandler {
 
 function Remove-SnippetPredictorHistoryFilter {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Internal cleanup restores a session handler without prompting.')]
     param()
 
     $registration = $script:SnippetPredictorHistoryFilter
@@ -476,7 +484,7 @@ function Disable-SnippetPredictorKeyHandler {
 
     $cleanupErrors = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     try {
-        Remove-SnippetPredictorKeyHandlerBindings
+        Clear-SnippetPredictorKeyHandlerBinding
     }
     catch {
         $cleanupErrors.Add($_)
