@@ -41,6 +41,9 @@ module Suggestion =
 
     let private emptySnippetTexts = Generic.HashSet<string>(StringComparer.Ordinal)
 
+    let private emptyGroupIndices =
+        Generic.Dictionary<string, int array>(StringComparer.Ordinal)
+
     let private includeAll (_: SnippetEntry) = true
 
     let private includeCommand (snippet: SnippetEntry) =
@@ -95,7 +98,7 @@ module Suggestion =
             Snippets: SnippetEntry array
             SnippetTexts: Generic.HashSet<string>
             GroupIds: string array
-            Groups: Set<string>
+            GroupIndices: Generic.Dictionary<string, int array>
             CompletionIdentifiers: string array
             SearchComparison: StringComparison
             PredictOnlyWithIdentifier: bool
@@ -153,7 +156,7 @@ module Suggestion =
                 Snippets = Array.empty
                 SnippetTexts = emptySnippetTexts
                 GroupIds = Array.empty
-                Groups = Set.empty
+                GroupIndices = emptyGroupIndices
                 CompletionIdentifiers = snpCompletionIdentifiers
                 SearchComparison = StringComparison.OrdinalIgnoreCase
                 PredictOnlyWithIdentifier = false
@@ -193,7 +196,7 @@ module Suggestion =
                 Snippets = snippets
                 SnippetTexts = emptySnippetTexts
                 GroupIds = Array.empty
-                Groups = Set.empty
+                GroupIndices = emptyGroupIndices
                 CompletionIdentifiers = snpCompletionIdentifiers
                 SearchComparison = searchComparison
                 PredictOnlyWithIdentifier = false
@@ -215,25 +218,41 @@ module Suggestion =
                     | [||] -> Array.empty, emptySnippetTexts
                     | snippets -> snippets, Generic.HashSet<string>(StringComparer.Ordinal)
 
-                let groups = new Concurrent.ConcurrentDictionary<string, unit>()
+                let groupIndices =
+                    if snippets.Length = 0 then
+                        emptyGroupIndices
+                    else
+                        let groupBuffers =
+                            Generic.Dictionary<string, Generic.List<int>>(StringComparer.Ordinal)
 
-                snippets
-                |> Array.iter (fun snippet ->
-                    snippetTexts.Add snippet.Snippet |> ignore
+                        snippets
+                        |> Array.iteri (fun index snippet ->
+                            snippetTexts.Add snippet.Snippet |> ignore
 
-                    match snippet.Group with
-                    | null
-                    | Snp
-                    | Tip -> ()
-                    | groupId when groups.ContainsKey groupId -> ()
-                    | groupId -> groups.TryAdd(groupId, ()) |> ignore)
+                            match snippet.Group with
+                            | null
+                            | Snp
+                            | Tip -> ()
+                            | groupId ->
+                                match groupBuffers.TryGetValue groupId with
+                                | true, indices -> indices.Add index
+                                | false, _ ->
+                                    let indices = Generic.List<int>()
+                                    indices.Add index
+                                    groupBuffers.Add(groupId, indices))
+
+                        let indicesByGroup =
+                            Generic.Dictionary<string, int array>(groupBuffers.Count, StringComparer.Ordinal)
+
+                        for KeyValue(groupId, indices) in groupBuffers do
+                            indicesByGroup.Add(groupId, indices.ToArray())
+
+                        indicesByGroup
 
                 let groupIds =
-                    groups.Keys
+                    groupIndices.Keys
                     |> Seq.toArray
                     |> Array.sortWith (fun left right -> StringComparer.Ordinal.Compare(left, right))
-
-                let groupLookup = groupIds |> Set.ofArray
 
                 let completionIdentifiers =
                     groupIds
@@ -244,7 +263,7 @@ module Suggestion =
                     Snippets = snippets
                     SnippetTexts = snippetTexts
                     GroupIds = groupIds
-                    Groups = groupLookup
+                    GroupIndices = groupIndices
                     CompletionIdentifiers = completionIdentifiers
                     SearchComparison =
                         searchCaseSensitive
@@ -527,6 +546,17 @@ module Suggestion =
                 if pred snippet then
                     snippet |> snippetToSuggestion "" |> suggestions.Add
 
+        let appendUnrankedGroupSnippets
+            (current: Snapshot)
+            (indices: int array)
+            (suggestions: Generic.List<PredictiveSuggestion>)
+            =
+            let count = max 0 (min indices.Length (PredictionLimit - suggestions.Count))
+            reserveSuggestions suggestions count
+
+            for position = 0 to count - 1 do
+                current.Snippets[indices[position]] |> snippetToSuggestion "" |> suggestions.Add
+
         [<TailCall>]
         let rec matchKeywords (source: ReadOnlySpan<char>) comparison (query: SearchQuery) index =
             if index = query.Terms.Length then
@@ -604,6 +634,34 @@ module Suggestion =
 
             struct (matches, count, ranksPresent)
 
+        let collectGroupCompletionMatches (current: Snapshot) (indices: int array) (query: SearchQuery) =
+            let mutable matches: struct (int * int) array = Array.empty
+            let mutable count = 0
+            let mutable limit = 0
+            let mutable ranksPresent = 0
+
+            for position = 0 to indices.Length - 1 do
+                let index = indices[position]
+                let snippet = current.Snippets[index]
+
+                match matchSearchRank current.SearchComparison query snippet.Snippet with
+                | ValueSome rank ->
+                    if count = 0 then
+                        limit <- indices.Length - position
+                        matches <- Array.zeroCreate (min 4 limit)
+                    elif count = matches.Length then
+                        let capacity = count + min count (limit - count)
+                        let expanded = Array.zeroCreate capacity
+                        Array.Copy(matches, expanded, count)
+                        matches <- expanded
+
+                    matches[count] <- struct (index, rank)
+                    count <- count + 1
+                    ranksPresent <- ranksPresent ||| (1 <<< rank)
+                | ValueNone -> ()
+
+            struct (matches, count, ranksPresent)
+
         let collectPredictionMatches (current: Snapshot) pred field limit query =
             let mutable buckets: struct ((int array | null) * int) array = Array.empty
 
@@ -626,6 +684,31 @@ module Suggestion =
                             buckets[rank] <- struct (indices, count + 1)
                         | _ -> ()
                     | ValueNone -> ()
+
+            buckets
+
+        let collectGroupPredictionMatches (current: Snapshot) (indices: int array) limit query =
+            let mutable buckets: struct ((int array | null) * int) array = Array.empty
+
+            for position = 0 to indices.Length - 1 do
+                let index = indices[position]
+                let snippet = current.Snippets[index]
+
+                match matchSearchRank current.SearchComparison query snippet.Snippet with
+                | ValueSome rank ->
+                    if buckets.Length = 0 then
+                        buckets <- Array.zeroCreate (KeywordMatchRank + 1)
+
+                    match buckets[rank] with
+                    | struct (null, _) ->
+                        let rankIndices = Array.zeroCreate (min limit (indices.Length - position))
+                        rankIndices[0] <- index
+                        buckets[rank] <- struct (rankIndices, 1)
+                    | struct (rankIndices, count) when count < rankIndices.Length ->
+                        rankIndices[count] <- index
+                        buckets[rank] <- struct (rankIndices, count + 1)
+                    | _ -> ()
+                | ValueNone -> ()
 
             buckets
 
@@ -666,10 +749,24 @@ module Suggestion =
 
             suggestions
 
+        let chooseGroupSnippets (current: Snapshot) indices (suggestions: Generic.List<PredictiveSuggestion>) query =
+            if String.IsNullOrEmpty(query.Text) then
+                appendUnrankedGroupSnippets current indices suggestions
+            elif suggestions.Count < PredictionLimit then
+                let limit = PredictionLimit - suggestions.Count
+
+                collectGroupPredictionMatches current indices limit query
+                |> appendRankedSnippets current "" suggestions
+
+            suggestions
+
         let unrankedCompletionTexts (current: Snapshot) pred =
             current.Snippets
             |> Seq.choose (fun x -> if pred x then Some x.Snippet else None)
             |> Seq.toArray
+
+        let unrankedGroupCompletionTexts (current: Snapshot) (indices: int array) =
+            indices |> Array.map (fun index -> current.Snippets[index].Snippet)
 
         let chooseCompletionTexts (current: Snapshot) pred query =
             if String.IsNullOrEmpty(query) then
@@ -677,6 +774,23 @@ module Suggestion =
             else
                 let struct (matches, count, ranksPresent) =
                     query |> keywordQuery |> collectCompletionMatches current pred
+
+                if count = 0 then
+                    Array.empty
+                else
+                    let texts = Array.zeroCreate count
+
+                    iterRankedMatches matches count ranksPresent (fun position index ->
+                        texts[position] <- current.Snippets[index].Snippet)
+
+                    texts
+
+        let chooseGroupCompletionTexts (current: Snapshot) (indices: int array) query =
+            if String.IsNullOrEmpty(query) then
+                unrankedGroupCompletionTexts current indices
+            else
+                let struct (matches, count, ranksPresent) =
+                    query |> keywordQuery |> collectGroupCompletionMatches current indices
 
                 if count = 0 then
                     Array.empty
@@ -750,12 +864,6 @@ module Suggestion =
             match input with
             | Empty -> Generic.List<PredictiveSuggestion>()
             | Prefix(groupId, input, hasSeparator) ->
-                let pred, field =
-                    match groupId with
-                    | Snp -> includeAll, (fun (snippet: SnippetEntry) -> snippet.Snippet)
-                    | Tip -> includeAll, (fun snippet -> snippet.Tooltip)
-                    | groupId -> (fun snippet -> snippet.Group = groupId), (fun snippet -> snippet.Snippet)
-
                 let suggestions = Generic.List<PredictiveSuggestion>()
 
                 if not hasSeparator && String.IsNullOrWhiteSpace(input) then
@@ -769,7 +877,13 @@ module Suggestion =
                     else
                         keywordQuery input
 
-                chooseSnippets current pred field suggestions query
+                match groupId with
+                | Snp -> chooseSnippets current includeAll _.Snippet suggestions query
+                | Tip -> chooseSnippets current includeAll _.Tooltip suggestions query
+                | groupId ->
+                    match current.GroupIndices.TryGetValue groupId with
+                    | true, indices -> chooseGroupSnippets current indices suggestions query
+                    | false, _ -> suggestions
             | NoPrefix input ->
                 if current.PredictOnlyWithIdentifier && input <> ":" then
                     Generic.List<PredictiveSuggestion>()
@@ -816,10 +930,16 @@ module Suggestion =
             let current = Volatile.Read(&snapshot)
 
             match input with
-            | Prefix(Snp, input, _) -> chooseCompletionTexts current includeAll input
-            | Prefix(Tip, _, _) -> Array.empty
-            | Prefix(groupId, input, _) when current.Groups.Contains groupId ->
-                chooseCompletionTexts current (fun snippet -> snippet.Group = groupId) input
+            | Prefix(groupId, searchInput, hasSeparator) ->
+                match groupId with
+                | Snp -> chooseCompletionTexts current includeAll searchInput
+                | Tip -> Array.empty
+                | groupId ->
+                    match current.GroupIndices.TryGetValue groupId with
+                    | true, indices -> chooseGroupCompletionTexts current indices searchInput
+                    | false, _ when not hasSeparator && String.IsNullOrEmpty(searchInput) ->
+                        chooseCompletionGroupIds current groupId
+                    | false, _ -> Array.empty
             | CompletionIdentifier groupId -> chooseCompletionGroupIds current groupId
             | _ -> Array.empty
 
@@ -828,11 +948,14 @@ module Suggestion =
 
             if current.HasValidConfiguration then
                 match input with
-                | Prefix(Snp, input, false) when String.IsNullOrEmpty(input) ->
-                    includeAll |> unrankedCompletionTexts current
-                | Prefix(Tip, _, false) -> Array.empty
-                | Prefix(groupId, input, false) when String.IsNullOrEmpty(input) && current.Groups.Contains groupId ->
-                    (fun snippet -> snippet.Group = groupId) |> unrankedCompletionTexts current
+                | Prefix(groupId, searchInput, false) when String.IsNullOrEmpty(searchInput) ->
+                    match groupId with
+                    | Snp -> includeAll |> unrankedCompletionTexts current
+                    | Tip -> Array.empty
+                    | groupId ->
+                        match current.GroupIndices.TryGetValue groupId with
+                        | true, indices -> unrankedGroupCompletionTexts current indices
+                        | false, _ -> Array.empty
                 | _ -> Array.empty
             else
                 Array.empty
