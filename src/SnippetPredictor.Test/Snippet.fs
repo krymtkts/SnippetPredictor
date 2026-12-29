@@ -256,6 +256,72 @@ let tests_predictionRanking =
                 |> Expect.equal "should exclude other groups" [| "git"; "git status"; "digit" |]
             }
 
+            test "preserves Group query order across prediction, completion, and exact accept" {
+                let entries
+                    : {|
+                        Snippet: string
+                        Tooltip: string
+                        Group: string | null
+                    |} array =
+                    [|
+                        {|
+                            Snippet = "git status"
+                            Tooltip = "status"
+                            Group = "git"
+                        |}
+                        {|
+                            Snippet = "git diff"
+                            Tooltip = "diff"
+                            Group = "other"
+                        |}
+                        {|
+                            Snippet = "git commit"
+                            Tooltip = "commit"
+                            Group = "git"
+                        |}
+                        {|
+                            Snippet = "git log"
+                            Tooltip = "log"
+                            Group = null
+                        |}
+                        {|
+                            Snippet = "git show"
+                            Tooltip = "show"
+                            Group = "git"
+                        |}
+                    |]
+
+                let expected = [| "git status"; "git commit"; "git show" |]
+
+                use file =
+                    new TempFile(
+                        ".snippet-predictor.json",
+                        System.Text.Json.JsonSerializer.Serialize({| Snippets = entries |})
+                    )
+
+                use cache = new Suggestion.Cache()
+                cache.load (fun () -> file.GetSnippetDirectoryPath(), file.GetSnippetPath())
+
+                (fun () -> cache.getCompletionTexts(":git").Length = expected.Length)
+                |> expectEventually "should load mixed Group fixtures"
+
+                [| ":git"; ":git git" |]
+                |> Array.iter (fun input ->
+                    cache
+                    |> suggestions input
+                    |> Array.map fst
+                    |> Expect.equal $"should predict Group snippets in registration order for {input}" expected
+
+                    cache.getCompletionTexts input
+                    |> Expect.equal $"should complete Group snippets in registration order for {input}" expected)
+
+                cache.getExactIdentifierSnippetTexts ":git"
+                |> Expect.equal "should accept Group snippets in registration order" expected
+
+                cache.getCompletionTexts ":Git git"
+                |> Expect.isEmpty "should keep Group lookup case-sensitive"
+            }
+
             for sensitive in [ false; true ] do
                 testCase $"case comparison {sensitive}" (fun () ->
                     let texts = [| "GIT"; "DIGIT"; "git"; "GIT status"; "Write GIT"; "digit" |]

@@ -53,7 +53,7 @@ module private KeywordQuery =
         | Scenario.DistinctDistributedKeywords -> count * 4 / 5
         | _ -> 0
 
-type Fixture(count: int, scenario: Scenario) =
+type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
     let directory = Directory.CreateTempSubdirectory("SnippetPredictor.Benchmark.")
     let path = Path.Combine(directory.FullName, ".snippet-predictor.json")
     let client = PredictionClient("benchmark", PredictionClientKind.Terminal)
@@ -106,7 +106,12 @@ type Fixture(count: int, scenario: Scenario) =
                     |]
                 | _ -> [| "git"; "git status"; "Write-Host git"; "digit"; "unrelated" |]
 
-            let entries =
+            let entries
+                : {|
+                    Snippet: string
+                    Tooltip: string
+                    Group: string | null
+                |} array =
                 Array.init count (fun index ->
                     let text =
                         if scenario = Scenario.Sparse then
@@ -134,7 +139,10 @@ type Fixture(count: int, scenario: Scenario) =
                                 "internal match"
                             else
                                 samples[(index + 1) % samples.Length]
-                        Group = if index % 2 = 0 then "git" else "other"
+                        Group =
+                            match scenario, groupPercent with
+                            | Scenario.Group, Some percent -> if index < count * percent / 100 then "git" else null
+                            | _ -> if index % 2 = 0 then "git" else "other"
                     |})
 
             File.WriteAllText(path, JsonSerializer.Serialize({| Snippets = entries |}))
@@ -225,13 +233,75 @@ type Fixture(count: int, scenario: Scenario) =
 
     member _.CacheSuggestions() = cache.getPredictiveSuggestions input
 
+    member _.CacheSuggestions(input: string) = cache.getPredictiveSuggestions input
+
     member _.CompletionTexts(query: string) = cache.getCompletionTexts query
+
+    member _.PredictorCompletionTexts(query: string) = predictor.GetCompletionTexts query
+
+    member _.ExactIdentifierSnippetTexts(input: string) =
+        cache.getExactIdentifierSnippetTexts input
 
     member _.PredictorSuggestions() =
         (predictor :> ICommandPredictor).GetSuggestion(client, context, CancellationToken.None)
 
     interface IDisposable with
         member _.Dispose() = dispose ()
+
+[<MemoryDiagnoser>]
+type GroupQueryBenchmarks() =
+    let mutable fixture: Fixture option = None
+
+    let getFixture () =
+        match fixture with
+        | Some value -> value
+        | None -> invalidOp "Group benchmark fixture has not been initialized."
+
+    [<Params(1000, 10000)>]
+    member val Count = 1000 with get, set
+
+    [<Params(10, 50, 100)>]
+    member val GroupPercent = 10 with get, set
+
+    [<GlobalSetup>]
+    member this.Setup() =
+        let value = new Fixture(this.Count, Scenario.Group, Some this.GroupPercent)
+        let expected = this.Count * this.GroupPercent / 100 * 4 / 5
+        let expectedGroupCount = this.Count * this.GroupPercent / 100
+
+        if
+            value.PredictorCompletionTexts(":git git").Length <> expected
+            || value.PredictorCompletionTexts(":git").Length <> expectedGroupCount
+            || value.ExactIdentifierSnippetTexts(":git").Length <> expectedGroupCount
+        then
+            (value :> IDisposable).Dispose()
+            invalidOp "Group benchmark fixture returned an unexpected number of completions."
+
+        fixture <- Some value
+
+    [<GlobalCleanup>]
+    member _.Cleanup() =
+        fixture |> Option.iter (fun value -> (value :> IDisposable).Dispose())
+        fixture <- None
+
+    [<Benchmark>]
+    member _.GetSuggestion() = (getFixture ()).PredictorSuggestions()
+
+    [<Benchmark>]
+    member _.GetCompletionTexts() =
+        (getFixture ()).PredictorCompletionTexts(":git git")
+
+    [<Benchmark>]
+    member _.GetUnrankedSuggestions() =
+        (getFixture ()).CacheSuggestions(":git")
+
+    [<Benchmark>]
+    member _.GetUnrankedCompletionTexts() =
+        (getFixture ()).PredictorCompletionTexts(":git")
+
+    [<Benchmark>]
+    member _.GetExactIdentifierSnippetTexts() =
+        (getFixture ()).ExactIdentifierSnippetTexts(":git")
 
 [<MemoryDiagnoser>]
 type PredictionBenchmarks() =
@@ -250,7 +320,7 @@ type PredictionBenchmarks() =
 
     [<GlobalSetup>]
     member this.Setup() =
-        fixture <- Some(new Fixture(this.Count, this.Scenario))
+        fixture <- Some(new Fixture(this.Count, this.Scenario, None))
 
     [<GlobalCleanup>]
     member _.Cleanup() =
@@ -304,7 +374,7 @@ type CompletionBenchmarks() =
                 | None -> invalidOp "Unsupported completion scenario."
 
         input <- this.Identifier + query
-        let value = new Fixture(this.Count, this.Scenario)
+        let value = new Fixture(this.Count, this.Scenario, None)
 
         if (value.CompletionTexts input).Length <> expected then
             (value :> IDisposable).Dispose()
