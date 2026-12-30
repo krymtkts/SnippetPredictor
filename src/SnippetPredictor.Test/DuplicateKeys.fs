@@ -100,7 +100,7 @@ let tests =
                     """{"Snippets":null}"""
                     """{"Snippets":[],"SearchCaseSensitive":null,"PredictOnlyWithIdentifier":null}"""
                     """{"snippets":[{"snippet":"git","tooltip":null,"group":null,"predictioncontexts":null}]}"""
-                    """{"Snippets":[{"Snippet":"git"},{"Snippet":"git"}]}"""
+                    """{"Snippets":[{"Snippet":"git"},{"Snippet":"Git"}]}"""
                     """{"Extra":{"Key":1,"key":2},"Snippets":[{"Snippet":"git","Extra":{"Key":1,"key":2}}]}"""
                     """{"Snippets":[{"Snippet":"git","PredictionContexts":["Command","Pipeline"]}]}"""
                     """{/* comment */"snippets":[{"snippet":"git",}],}"""
@@ -108,6 +108,36 @@ let tests =
                 testCase $"preserves supported input {json}" (fun () ->
                     let states = load json |> Array.map expectValid
                     states[0] |> Expect.equal "should use the same reading contract" states[1])
+
+            test "rejects duplicate snippet text even when entry metadata differs" {
+                let json =
+                    """{"Snippets":[{"Snippet":"git status","Tooltip":"status","Group":"git"},{"Snippet":"git status","Tooltip":"other","Group":"work"}]}"""
+
+                load json
+                |> Array.iter (function
+                    | Config.ConfigState.Invalid entry ->
+                        entry.Tooltip.Contains("Duplicate snippet text: git status")
+                        |> Expect.isTrue "should identify the duplicate snippet text"
+                    | _ -> failtest "Expected an invalid configuration")
+            }
+
+            test "allows snippet text that differs by case or whitespace" {
+                let json =
+                    """{"Snippets":[{"Snippet":"git status"},{"Snippet":"Git status"},{"Snippet":"git status "}]}"""
+
+                load json
+                |> Array.iter (function
+                    | Config.ConfigState.Valid config ->
+                        match config.Snippets with
+                        | null -> failtest "Expected snippets"
+                        | entries ->
+                            entries
+                            |> Array.map _.Snippet
+                            |> Expect.equal
+                                "should compare snippet text with ordinal exact matching"
+                                [| "git status"; "Git status"; "git status " |]
+                    | _ -> failtest "Expected a valid configuration")
+            }
 
             for json in [| "null"; "[]"; "true"; "0"; "\"git\"" |] do
                 testCase $"rejects non-object configuration {json}" (fun () ->

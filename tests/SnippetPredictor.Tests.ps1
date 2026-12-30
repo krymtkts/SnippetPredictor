@@ -1277,12 +1277,52 @@ Describe 'SnippetPredictor' {
         }
     }
     Context 'Add-Snippet' {
+        BeforeEach {
+            [System.IO.File]::WriteAllText($configFilePath, '{"Snippets":[]}')
+        }
+        AfterEach {
+            [System.IO.File]::WriteAllText($configFilePath, '{"Snippets":[]}')
+        }
         It 'Given the Add-Snippet command, it should add a snippet' {
             Add-Snippet 'echo Hello' 'say Hello'
             $snippets = Get-Snippet
             $snippets.Count | Should -Be 1
             $snippets[0].Snippet | Should -Be 'echo Hello'
             $snippets[0].Tooltip | Should -Be 'say Hello'
+        }
+        It 'should reject a snippet already registered without changing the configuration' {
+            Add-Snippet 'git status' 'original' -Group git
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Add-Snippet 'git status' 'different tooltip' -Group work -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject duplicate snippet text in one pipeline batch without changing the configuration' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+            $entries = @(
+                [pscustomobject]@{ Snippet = 'git status'; Tooltip = 'first'; Group = 'git' }
+                [pscustomobject]@{ Snippet = 'git status'; Tooltip = 'second'; Group = 'work' }
+            )
+
+            { $entries | Add-Snippet -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject an existing config with duplicate snippet text without changing it' {
+            $original = '{"Snippets":[{"Snippet":"git status","Group":"git"},{"Snippet":"git status","Group":"work"}]}'
+            [System.IO.File]::WriteAllText($configFilePath, $original)
+
+            { Add-Snippet 'git log' -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should distinguish snippet text by case and whitespace' {
+            Add-Snippet 'git status'
+            Add-Snippet 'Git status'
+            Add-Snippet 'git status '
+
+            @(Get-Snippet).Count | Should -Be 3
         }
     }
     Context 'Remove-Snippet' {
@@ -1355,13 +1395,13 @@ Describe 'SnippetPredictor' {
 
             [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
         }
-        It 'should allow repeated registration of the same snippet' {
+        It 'should reject repeated registration when prediction contexts differ without changing the configuration' {
             Add-Snippet 'git status' -Group git -PredictionContexts Command, Pipeline
-            Add-Snippet 'git status' -Group git -PredictionContexts Command, Pipeline
-            $snippets = @(Get-Snippet)
-            $snippets.Count | Should -Be 2
-            $snippets[0].Snippet | Should -Be $snippets[1].Snippet
-            $snippets[0].PredictionContexts | Should -Be $snippets[1].PredictionContexts
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Add-Snippet 'git status' -Group git -PredictionContexts Pipeline -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
         }
         It 'should retain contexts from pipeline properties for every input record' {
             @(
