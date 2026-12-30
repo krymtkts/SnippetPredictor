@@ -43,6 +43,7 @@ module Group =
             |> raise
 
 type GroupJsonConverter() =
+    // NOTE: Nullable matches the Group property type; JsonIgnore omits null before Write.
     inherit JsonConverter<string | null>()
 
     override _.Read(reader: byref<Utf8JsonReader>, _typeToConvert: Type, options: JsonSerializerOptions) =
