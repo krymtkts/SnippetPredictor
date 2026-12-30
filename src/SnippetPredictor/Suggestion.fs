@@ -230,16 +230,20 @@ module Suggestion =
                             snippetTexts.Add snippet.Snippet |> ignore
 
                             match snippet.Group with
-                            | null
-                            | Snp
-                            | Tip -> ()
-                            | groupId ->
-                                match groupBuffers.TryGetValue groupId with
-                                | true, indices -> indices.Add index
-                                | false, _ ->
-                                    let indices = Generic.List<int>()
-                                    indices.Add index
-                                    groupBuffers.Add(groupId, indices))
+                            | null -> ()
+                            | groupIds ->
+                                groupIds
+                                |> Array.iter (fun groupId ->
+                                    match groupId with
+                                    | Snp
+                                    | Tip -> ()
+                                    | _ ->
+                                        match groupBuffers.TryGetValue groupId with
+                                        | true, indices -> indices.Add index
+                                        | false, _ ->
+                                            let indices = Generic.List<int>()
+                                            indices.Add index
+                                            groupBuffers.Add(groupId, indices)))
 
                         let indicesByGroup =
                             Generic.Dictionary<string, int array>(groupBuffers.Count, StringComparer.Ordinal)
@@ -399,7 +403,23 @@ module Suggestion =
             // NOTE: Assign after definition to avoid forward-reference issues.
             restartAction <- startFileWatchingEvent
 
-        let snippetToSuggestion (leadingInput: string) (s: SnippetEntry) =
+        let groupLabel (groups: string array) (searchedGroup: string | null) =
+            match groups with
+            | [| groupId |] -> groupId
+            | _ ->
+                let concatenatedLength = groups |> Array.sumBy _.Length |> (+) (groups.Length - 1)
+
+                if concatenatedLength <= 12 then
+                    String.Join(",", groups)
+                else
+                    let representativeGroup =
+                        match searchedGroup with
+                        | null -> groups[0]
+                        | groupId -> groupId
+
+                    $"{representativeGroup}+{groups.Length - 1}"
+
+        let snippetToSuggestion (leadingInput: string) (searchedGroup: string | null) (s: SnippetEntry) =
             let text =
                 if leadingInput.Length = 0 then
                     s.Snippet
@@ -409,7 +429,9 @@ module Suggestion =
             s.Group
             |> function
                 | null -> PredictiveSuggestion(text, s.Tooltip)
-                | g -> PredictiveSuggestion(text, $"[{g}]{s.Tooltip}")
+                | groups ->
+                    let label = groupLabel groups searchedGroup
+                    PredictiveSuggestion(text, $"[{label}]{s.Tooltip}")
 
         let (|Empty|_|) = String.IsNullOrWhiteSpace
 
@@ -544,18 +566,21 @@ module Suggestion =
                 let snippet = current.Snippets[position]
 
                 if pred snippet then
-                    snippet |> snippetToSuggestion "" |> suggestions.Add
+                    snippet |> snippetToSuggestion "" null |> suggestions.Add
 
         let appendUnrankedGroupSnippets
             (current: Snapshot)
             (indices: int array)
+            (groupId: string)
             (suggestions: Generic.List<PredictiveSuggestion>)
             =
             let count = max 0 (min indices.Length (PredictionLimit - suggestions.Count))
             reserveSuggestions suggestions count
 
             for position = 0 to count - 1 do
-                current.Snippets[indices[position]] |> snippetToSuggestion "" |> suggestions.Add
+                current.Snippets[indices[position]]
+                |> snippetToSuggestion "" groupId
+                |> suggestions.Add
 
         [<TailCall>]
         let rec matchKeywords (source: ReadOnlySpan<char>) comparison (query: SearchQuery) index =
@@ -715,6 +740,7 @@ module Suggestion =
         let appendRankedSnippets
             (current: Snapshot)
             (leadingInput: string)
+            (groupId: string | null)
             (suggestions: Generic.List<PredictiveSuggestion>)
             (buckets: struct ((int array | null) * int) array)
             =
@@ -729,7 +755,7 @@ module Suggestion =
 
                     for position = 0 to count - 1 do
                         current.Snippets[indices[position]]
-                        |> snippetToSuggestion leadingInput
+                        |> snippetToSuggestion leadingInput groupId
                         |> suggestions.Add
 
         let chooseSnippets
@@ -745,18 +771,24 @@ module Suggestion =
                 let limit = PredictionLimit - suggestions.Count
 
                 collectPredictionMatches current pred field limit query
-                |> appendRankedSnippets current "" suggestions
+                |> appendRankedSnippets current "" null suggestions
 
             suggestions
 
-        let chooseGroupSnippets (current: Snapshot) indices (suggestions: Generic.List<PredictiveSuggestion>) query =
+        let chooseGroupSnippets
+            (current: Snapshot)
+            indices
+            groupId
+            (suggestions: Generic.List<PredictiveSuggestion>)
+            query
+            =
             if String.IsNullOrEmpty(query.Text) then
-                appendUnrankedGroupSnippets current indices suggestions
+                appendUnrankedGroupSnippets current indices groupId suggestions
             elif suggestions.Count < PredictionLimit then
                 let limit = PredictionLimit - suggestions.Count
 
                 collectGroupPredictionMatches current indices limit query
-                |> appendRankedSnippets current "" suggestions
+                |> appendRankedSnippets current "" groupId suggestions
 
             suggestions
 
@@ -856,7 +888,7 @@ module Suggestion =
 
                 if buckets.Length > 0 then
                     let leadingInput = input.Substring(0, start)
-                    appendRankedSnippets current leadingInput suggestions buckets
+                    appendRankedSnippets current leadingInput null suggestions buckets
 
                 suggestions
 
@@ -882,7 +914,7 @@ module Suggestion =
                 | Tip -> chooseSnippets current includeAll _.Tooltip suggestions query
                 | groupId ->
                     match current.GroupIndices.TryGetValue groupId with
-                    | true, indices -> chooseGroupSnippets current indices suggestions query
+                    | true, indices -> chooseGroupSnippets current indices groupId suggestions query
                     | false, _ -> suggestions
             | NoPrefix input ->
                 if current.PredictOnlyWithIdentifier && input <> ":" then

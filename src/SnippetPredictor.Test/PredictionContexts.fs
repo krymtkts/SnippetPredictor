@@ -73,7 +73,7 @@ let tests =
 
                     entry.Snippet |> Expect.equal "should retain snippet text" "git status"
                     entry.Tooltip |> Expect.equal "should retain tooltip" "status"
-                    entry.Group |> Expect.equal "should retain group" "git"
+                    entry.Group |> Expect.equal "should retain group" [| "git" |]
 
                     let json = JsonSerializer.Serialize(entry)
                     use document = JsonDocument.Parse(json)
@@ -163,7 +163,7 @@ let tests =
                 |] do
                 testCase $"reads {name}" (fun () ->
                     let expected =
-                        { Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" "git" with
+                        { Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" [| "git" |] with
                             PredictionContexts = both
                         }
 
@@ -217,7 +217,7 @@ let tests =
             }
 
             test "preserves unique entries and independent field values" {
-                let first = Store.makeSnippetEntry [| both |] "git status" "status" "git"
+                let first = Store.makeSnippetEntry [| both |] "git status" "status" [| "git" |]
 
                 let entries =
                     [|
@@ -228,7 +228,7 @@ let tests =
                         }
                         { first with
                             Snippet = "git status --branch"
-                            Group = "other"
+                            Group = [| "other" |]
                         }
                         { first with
                             Snippet = "git status --porcelain"
@@ -273,14 +273,14 @@ let tests =
                     "identifier only", [| PredictionContexts.IdentifierOnly |], PredictionContexts.IdentifierOnly
                 |] do
                 testCase $"creates entries for {name}" (fun () ->
-                    let entry = Store.makeSnippetEntry contexts "git status" "status" "git"
+                    let entry = Store.makeSnippetEntry contexts "git status" "status" [| "git" |]
 
                     entry.PredictionContexts
                     |> Expect.equal "should combine context permissions" expected
 
                     entry.Snippet |> Expect.equal "should retain snippet" "git status"
                     entry.Tooltip |> Expect.equal "should retain tooltip" "status"
-                    entry.Group |> Expect.equal "should retain group" "git")
+                    entry.Group |> Expect.equal "should retain group" [| "git" |])
 
             for name, contexts in
                 [|
@@ -318,10 +318,10 @@ let tests =
             test "preserves contexts when adding and removing snippets" {
                 let entries =
                     [|
-                        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" "git"
+                        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" [| "git" |]
                         Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "Select-Object Name" "select" null
-                        Store.makeSnippetEntry [| both |] "git log" "log" "git"
-                        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git push" "push" "git"
+                        Store.makeSnippetEntry [| both |] "git log" "log" [| "git" |]
+                        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git push" "push" [| "git" |]
                     |]
 
                 use file = new TempFile(Config.snippetFilesName, """{"Snippets":[]}""")

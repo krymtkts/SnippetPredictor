@@ -25,6 +25,8 @@ Use the following identifiers to filter snippets:
   - Group identifiers contain 1 to 12 ASCII letters or digits.
   - Typing a partial group name (e.g., `:p`) suggests matching groups like `:pwsh`.
 
+A snippet can belong to up to nine groups, and its group order is preserved.
+
 With `:snp` or a complete group identifier, snippets can match all search terms in any order.
 Matches for the full search text appear before matches for separated terms.
 Whitespace separates terms, and quotation marks stay part of the search text.

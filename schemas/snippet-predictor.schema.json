@@ -79,8 +79,21 @@
       "default": ""
     },
     "Group": {
-      "description": "Group identifier containing 1 to 12 ASCII letters or digits. Omitted or null leaves the snippet ungrouped.",
-      "type": ["string", "null"],
+      "description": "A case-sensitive Group identifier or a non-empty array of up to nine distinct identifiers. Each identifier contains 1 to 12 ASCII letters or digits. Omitted or null leaves the snippet ungrouped.",
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/definitions/GroupIdentifier" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/GroupIdentifier" },
+          "minItems": 1,
+          "maxItems": 9,
+          "uniqueItems": true
+        }
+      ]
+    },
+    "GroupIdentifier": {
+      "type": "string",
       "minLength": 1,
       "maxLength": 12,
       "pattern": "^[A-Za-z0-9]+$(?![\\s\\S])"

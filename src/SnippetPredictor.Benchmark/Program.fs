@@ -110,7 +110,7 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                 : {|
                     Snippet: string
                     Tooltip: string
-                    Group: string | null
+                    Group: string array | null
                 |} array =
                 Array.init count (fun index ->
                     let text =
@@ -134,8 +134,9 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                                 samples[(index + 1) % samples.Length]
                         Group =
                             match scenario, groupPercent with
-                            | Scenario.Group, Some percent -> if index < count * percent / 100 then "git" else null
-                            | _ -> if index % 2 = 0 then "git" else "other"
+                            | Scenario.Group, Some percent ->
+                                if index < count * percent / 100 then [| "git" |] else null
+                            | _ -> if index % 2 = 0 then [| "git" |] else [| "other" |]
                     |})
 
             File.WriteAllText(path, JsonSerializer.Serialize({| Snippets = entries |}))
@@ -196,7 +197,12 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                         else
                             entry.Snippet
 
-                    (scenario <> Scenario.Group || entry.Group = "git")
+                    let belongsToGroup =
+                        match entry.Group with
+                        | null -> false
+                        | groups -> Array.contains "git" groups
+
+                    (scenario <> Scenario.Group || belongsToGroup)
                     && text.Contains(query, StringComparison.OrdinalIgnoreCase))
                 |> Array.length
 

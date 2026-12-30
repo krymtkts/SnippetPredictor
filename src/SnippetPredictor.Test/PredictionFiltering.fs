@@ -14,15 +14,19 @@ let private both = PredictionContexts.Command ||| PredictionContexts.Pipeline
 
 let private entries =
     [|
-        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "command prefix" "command"
-        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "git diff" "pipeline prefix" "pipeline"
-        Store.makeSnippetEntry [| both |] "digit" "both substring" "both"
-        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git commit" "identifier prefix" "private"
-        Store.makeSnippetEntry [| both |] "Write-Host git" "both word" "both"
-        Store.makeSnippetEntry [| both |] "git" "both exact" "both"
-        Store.makeSnippetEntry [| both |] "git log" "prefix" "both"
-        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "Write-Host ':'" "pipeline colon" "pipeline"
-        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "Write-Host '::'" "identifier colon" "private"
+        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "command prefix" [| "command" |]
+        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "git diff" "pipeline prefix" [| "pipeline" |]
+        Store.makeSnippetEntry [| both |] "digit" "both substring" [| "both" |]
+        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git commit" "identifier prefix" [| "private" |]
+        Store.makeSnippetEntry [| both |] "Write-Host git" "both word" [| "both" |]
+        Store.makeSnippetEntry [| both |] "git" "both exact" [| "both" |]
+        Store.makeSnippetEntry [| both |] "git log" "prefix" [| "both" |]
+        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "Write-Host ':'" "pipeline colon" [| "pipeline" |]
+        Store.makeSnippetEntry
+            [| PredictionContexts.IdentifierOnly |]
+            "Write-Host '::'"
+            "identifier colon"
+            [| "private" |]
     |]
 
 let private configuration snippets restricted sensitive =
@@ -38,7 +42,15 @@ let private expected leadingInput indices =
     indices
     |> Array.map (fun index ->
         let entry = entries[index]
-        leadingInput + entry.Snippet, $"[{entry.Group}]{entry.Tooltip}")
+
+        let tooltip =
+            match entry.Group with
+            | null -> entry.Tooltip
+            | groups ->
+                let groupLabel = String.Join(",", groups)
+                $"[{groupLabel}]{entry.Tooltip}"
+
+        leadingInput + entry.Snippet, tooltip)
 
 [<Tests>]
 let tests =
@@ -212,6 +224,77 @@ let tests =
                     |> Expect.equal
                         "should still filter case-sensitive candidates"
                         (expected "Get-Process | " [| 5; 1; 6; 4; 2 |]))
+            }
+
+            test "returns one snippet in every group without duplicating predictions" {
+                let snippets =
+                    [|
+                        Store.makeSnippetEntry [| both |] "git status" "status" [| "git"; "work" |]
+                        Store.makeSnippetEntry [| both |] "git branch" "branch" [| "git" |]
+                    |]
+
+                withPredictor (configuration snippets false false) snippets.Length (fun cache suggest ->
+                    suggest ":snp"
+                    |> Expect.equal
+                        "should show each snippet once with all groups"
+                        [| "git status", "[git,work]status"; "git branch", "[git]branch" |]
+
+                    suggest ":git"
+                    |> Expect.equal
+                        "should find every snippet belonging to the queried group"
+                        [| "git status", "[git,work]status"; "git branch", "[git]branch" |]
+
+                    suggest ":work"
+                    |> Expect.equal
+                        "should find the shared snippet in its other group"
+                        [| "git status", "[git,work]status" |]
+
+                    cache.getCompletionTexts ":work"
+                    |> Expect.equal "should complete the shared snippet in its other group" [| "git status" |]
+
+                    cache.getExactIdentifierSnippetTexts ":work"
+                    |> Expect.equal "should accept the shared snippet in its other group" [| "git status" |])
+            }
+
+            test "summarizes group labels at the joined-ID length boundary" {
+                let snippets =
+                    [|
+                        Store.makeSnippetEntry [| both |] "short-label" "boundary" [| "abcdef"; "ghijk" |]
+                        Store.makeSnippetEntry [| both |] "long-label" "summary" [| "abcdef"; "ghijkl" |]
+                    |]
+
+                withPredictor (configuration snippets false false) snippets.Length (fun _ suggest ->
+                    suggest ":snp"
+                    |> Expect.equal
+                        "should show all group IDs at 12 characters and summarize 13 characters"
+                        [| "short-label", "[abcdef,ghijk]boundary"; "long-label", "[abcdef+1]summary" |]
+
+                    suggest ":ghijkl"
+                    |> Expect.equal
+                        "should use the queried group as the summary representative"
+                        [| "long-label", "[ghijkl+1]summary" |])
+            }
+
+            test "keeps the longest group summary within 16 characters" {
+                let groupIds = [| "abcdefghijkl"; "b"; "c"; "d"; "e"; "f"; "g"; "h"; "i" |]
+                let snippet = Store.makeSnippetEntry [| both |] "git status" "status" groupIds
+
+                withPredictor (configuration [| snippet |] false false) 1 (fun _ suggest ->
+                    suggest ":snp"
+                    |> Expect.equal
+                        "should summarize using the first group"
+                        [| "git status", "[abcdefghijkl+8]status" |]
+
+                    suggest ":i"
+                    |> Expect.equal "should summarize using the queried group" [| "git status", "[i+8]status" |]
+
+                    let tooltip: string | null = suggest ":snp" |> Array.head |> snd
+
+                    match tooltip with
+                    | null -> failtest "Expected a tooltip"
+                    | tooltip ->
+                        tooltip[..15]
+                        |> Expect.hasLength "should cap the group prefix at 16 characters" 16)
             }
 
             test "refreshes permissions and leaves diagnostic candidates visible" {

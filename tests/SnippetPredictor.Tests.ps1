@@ -1259,7 +1259,10 @@ Describe 'SnippetPredictor' {
             @{ Name = 'twelve-character'; Group = 'abcdefghijkl' }
         ) {
             Add-Snippet 'git status' -Group $Group
-            (Get-Snippet).Group | Should -Be $Group
+            $entry = Get-Snippet
+            $entry.Group -is [string[]] | Should -BeTrue
+            $entry.Group.Count | Should -Be 1
+            $entry.Group[0] | Should -Be $Group
         }
         It 'should reject <Name> without changing the configuration' -TestCases @(
             @{ Name = 'an empty identifier'; Group = '' }
@@ -1274,6 +1277,79 @@ Describe 'SnippetPredictor' {
             { Add-Snippet 'git status' -Group $Group -ErrorAction Stop } | Should -Throw
 
             [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should preserve multiple group IDs in order when adding a snippet' {
+            $groups = @('git', 'work')
+            Add-Snippet 'git status' -Group $groups
+
+            $entry = Get-Snippet
+            $entry.Group -is [string[]] | Should -BeTrue
+            $entry.Group.Count | Should -Be 2
+            $entry.Group[0] | Should -Be 'git'
+            $entry.Group[1] | Should -Be 'work'
+
+            $saved = [System.IO.File]::ReadAllText($configFilePath) | ConvertFrom-Json
+            ConvertTo-Json -InputObject $saved.Snippets[0].Group -Compress | Should -Be '["git","work"]'
+        }
+        It 'should return null for a snippet with no groups' {
+            Add-Snippet 'git status'
+
+            (Get-Snippet).Group | Should -Be $null
+        }
+        It 'should accept multiple group IDs positionally' {
+            Add-Snippet 'git status' 'status' @('git', 'work')
+
+            $entry = Get-Snippet
+            $entry.Group.Count | Should -Be 2
+            $entry.Group[0] | Should -Be 'git'
+            $entry.Group[1] | Should -Be 'work'
+        }
+        It 'should accept multiple group IDs from pipeline properties' {
+            [pscustomobject]@{
+                Snippet = 'git status'
+                Tooltip = 'status'
+                Group   = @('git', 'work')
+            } | Add-Snippet
+
+            $entry = Get-Snippet
+            $entry.Group.Count | Should -Be 2
+            $entry.Group[0] | Should -Be 'git'
+            $entry.Group[1] | Should -Be 'work'
+        }
+        It 'should accept nine case-distinct group IDs' {
+            $groups = @('Git', 'git', 'work', 'ops', 'dev', 'qa', 'ci', 'db', 'docs')
+            Add-Snippet 'git status' -Group $groups
+
+            $entry = Get-Snippet
+            $entry.Group.Count | Should -Be 9
+            ($entry.Group -join ',') | Should -Be ($groups -join ',')
+        }
+        It 'should reject <Name> group memberships without changing the configuration' -TestCases @(
+            @{ Name = 'an empty array'; Groups = @() }
+            @{ Name = 'duplicate IDs'; Groups = @('git', 'git') }
+            @{ Name = 'more than nine IDs'; Groups = @('g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9') }
+        ) {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Add-Snippet 'git status' -Group $Groups -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+    }
+    Context 'Group JSON schema' {
+        It 'should accept <Name> group values' -TestCases @(
+            @{ Name = 'a legacy scalar'; Json = '{"Snippets":[{"Snippet":"git status","Group":"git"}]}' }
+            @{ Name = 'an ordered array'; Json = '{"Snippets":[{"Snippet":"git status","Group":["git","work"]}]}' }
+            @{ Name = 'case-distinct IDs'; Json = '{"Snippets":[{"Snippet":"git status","Group":["Git","git"]}]}' }
+        ) {
+            Test-Json -Json $Json -SchemaFile (Join-Path $PSScriptRoot '..\schemas\snippet-predictor.schema.json') | Should -BeTrue
+        }
+        It 'should reject <Name> group values' -TestCases @(
+            @{ Name = 'an empty array'; Json = '{"Snippets":[{"Snippet":"git status","Group":[]}]}' }
+            @{ Name = 'duplicate IDs'; Json = '{"Snippets":[{"Snippet":"git status","Group":["git","git"]}]}' }
+            @{ Name = 'more than nine IDs'; Json = '{"Snippets":[{"Snippet":"git status","Group":["g0","g1","g2","g3","g4","g5","g6","g7","g8","g9"]}]}' }
+        ) {
+            { Test-Json -Json $Json -SchemaFile (Join-Path $PSScriptRoot '..\schemas\snippet-predictor.schema.json') } | Should -Throw
         }
     }
     Context 'Add-Snippet' {
@@ -1350,7 +1426,8 @@ Describe 'SnippetPredictor' {
 
             $snippet.Snippet | Should -Be 'git status'
             $snippet.Tooltip | Should -Be 'status'
-            $snippet.Group | Should -Be 'git'
+            $snippet.Group -is [string[]] | Should -BeTrue
+            $snippet.Group[0] | Should -Be 'git'
             [int]$snippet.PredictionContexts | Should -Be 1
         }
         It 'should save <Contexts> as <ExpectedJson>' -TestCases @(
@@ -1421,7 +1498,7 @@ Describe 'SnippetPredictor' {
             [int]$snippets[4].PredictionContexts | Should -Be 1
         }
         It 'should retain Get-Snippet permissions when copying and later removing entries' {
-            Add-Snippet 'git status' -Group test -PredictionContexts Command
+            Add-Snippet 'git status' -Group @('test', 'work') -PredictionContexts Command
             Add-Snippet 'Select-Object Name' -Group test -PredictionContexts Pipeline
             Add-Snippet 'git log' -Group test -PredictionContexts Command, Pipeline
             Add-Snippet 'git push' -Group test -PredictionContexts IdentifierOnly
@@ -1434,7 +1511,9 @@ Describe 'SnippetPredictor' {
             for ($index = 0; $index -lt $original.Count; $index++) {
                 $copied[$index].Snippet | Should -Be $original[$index].Snippet
                 $copied[$index].Tooltip | Should -Be $original[$index].Tooltip
-                $copied[$index].Group | Should -Be $original[$index].Group
+                $copied[$index].Group -is [string[]] | Should -BeTrue
+                $copied[$index].Group.Count | Should -Be $original[$index].Group.Count
+                ($copied[$index].Group -join ',') | Should -Be ($original[$index].Group -join ',')
                 $copied[$index].PredictionContexts | Should -Be $original[$index].PredictionContexts
             }
 

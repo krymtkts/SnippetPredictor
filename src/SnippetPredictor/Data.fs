@@ -32,6 +32,10 @@ module Group =
     [<Literal>]
     let pattern = @"\A[A-Za-z0-9]{1,12}\z"
 
+    [<Literal>]
+    // NOTE: Nine memberships keep the longest summarized tooltip prefix within 16 characters.
+    let maxGroupsPerSnippet = 9
+
     let regex = Regex(pattern)
 
     let validate (value: string | null) : string | null =
@@ -42,15 +46,77 @@ module Group =
             SnippetConfigValidationException(sprintf "Group ID must contain 1 to 12 ASCII letters or digits: %s" value)
             |> raise
 
+    let internal validateMembership (groups: string array | null) : string array | null =
+        match groups with
+        | null -> null
+        | groups when groups.Length = 0 ->
+            SnippetConfigValidationException("Group must contain at least one ID.") |> raise
+        | groups when groups.Length > maxGroupsPerSnippet ->
+            SnippetConfigValidationException($"A snippet cannot belong to more than {maxGroupsPerSnippet} groups.")
+            |> raise
+        | groups ->
+            let identifiers = HashSet<string>(StringComparer.Ordinal)
+
+            groups
+            |> Array.iter (fun groupId ->
+                if String.IsNullOrEmpty groupId then
+                    SnippetConfigValidationException("Group IDs cannot be null or empty.") |> raise
+                else
+                    groupId |> validate |> ignore
+
+                if not (identifiers.Add groupId) then
+                    SnippetConfigValidationException($"Duplicate Group ID: {groupId}") |> raise)
+
+            groups
+
+    let private readJsonId (element: JsonElement) =
+        element.GetString()
+        |> function
+            | null ->
+                // NOTE: This branch narrows GetString's nullable result for the compiler.
+                // NOTE: readJson checks ValueKind.String before calling this function.
+                SnippetConfigValidationException("Group IDs cannot be null.") |> raise
+            | groupId ->
+                groupId |> validate |> ignore
+                groupId
+
+    let internal readJson (element: JsonElement) : string array | null =
+        match element.ValueKind with
+        | JsonValueKind.Null -> null
+        | JsonValueKind.String -> [| readJsonId element |]
+        | JsonValueKind.Array ->
+            let groups = Array.zeroCreate<string>(element.GetArrayLength())
+            let mutable index = 0
+
+            for item in element.EnumerateArray() do
+                if item.ValueKind <> JsonValueKind.String then
+                    SnippetConfigValidationException("Group arrays can contain only string IDs.")
+                    |> raise
+
+                groups[index] <- readJsonId item
+                index <- index + 1
+
+            groups |> validateMembership
+        | _ ->
+            SnippetConfigValidationException("Group must be a string, an array of strings, or null.")
+            |> raise
+
 type GroupJsonConverter() =
     // NOTE: Nullable matches the Group property type; JsonIgnore omits null before Write.
-    inherit JsonConverter<string | null>()
+    inherit JsonConverter<string array | null>()
 
-    override _.Read(reader: byref<Utf8JsonReader>, _typeToConvert: Type, options: JsonSerializerOptions) =
-        reader.GetString() |> Group.validate
+    override _.Read(reader: byref<Utf8JsonReader>, _typeToConvert: Type, _options: JsonSerializerOptions) =
+        use document = JsonDocument.ParseValue(&reader)
+        document.RootElement |> Group.readJson
 
-    override _.Write(writer: Utf8JsonWriter, value: string | null, options: JsonSerializerOptions) =
-        value |> Group.validate |> writer.WriteStringValue
+    override _.Write(writer: Utf8JsonWriter, value: string array | null, _options: JsonSerializerOptions) =
+        match value |> Group.validateMembership with
+        | null -> writer.WriteNullValue()
+        | [| groupId |] -> writer.WriteStringValue groupId
+        | groups ->
+            writer.WriteStartArray()
+            groups |> Array.iter (fun groupId -> writer.WriteStringValue groupId)
+            writer.WriteEndArray()
 
 [<Flags>]
 type PredictionContexts =
@@ -136,7 +202,7 @@ type SnippetEntry =
         Tooltip: string
         [<JsonConverter(typeof<GroupJsonConverter>)>]
         [<JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)>]
-        Group: string | null
+        Group: string array | null
         [<JsonConverter(typeof<PredictionContextsJsonConverter>)>]
         PredictionContexts: PredictionContexts
     }
@@ -169,7 +235,7 @@ type SnippetEntryJsonConverter() =
             use document = JsonDocument.ParseValue(&reader)
             let mutable snippet: string | null = null
             let mutable tooltip = ""
-            let mutable group: string | null = null
+            let mutable group: string array | null = null
             let mutable predictionContexts = PredictionContexts.Command
             let names = HashSet<string>(StringComparer.OrdinalIgnoreCase)
 
@@ -183,9 +249,7 @@ type SnippetEntryJsonConverter() =
                     | null -> tooltip <- ""
                     | value -> tooltip <- value
                 elif property.Name.Equals("Group", StringComparison.OrdinalIgnoreCase) then
-                    match readString "Group" property.Value with
-                    | null -> group <- null
-                    | value -> group <- Group.validate value
+                    group <- Group.readJson property.Value
                 elif property.Name.Equals("PredictionContexts", StringComparison.OrdinalIgnoreCase) then
                     predictionContexts <- PredictionContextsJson.read property.Value
 
