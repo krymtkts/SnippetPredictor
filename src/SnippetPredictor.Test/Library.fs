@@ -86,7 +86,7 @@ module Cmdlets =
                     let cmdlet = AddSnippetCommandForTest(tmp.GetSnippetPath |> Some)
                     cmdlet.Snippet <- "Add-Snippet 'echo test'"
                     cmdlet.Tooltip <- "add snippet"
-                    cmdlet.Group <- "test"
+                    cmdlet.Group <- [| "test" |]
                     cmdlet.Test() |> ignore
 
                     let expected =
@@ -125,7 +125,7 @@ module Cmdlets =
                         let cmdlet = AddSnippetCommandForTest(Some tmp.GetSnippetPath)
                         cmdlet.Snippet <- "git status"
                         cmdlet.Tooltip <- "status"
-                        cmdlet.Group <- "git"
+                        cmdlet.Group <- [| "git" |]
                         cmdlet.PredictionContexts <- contexts
                         cmdlet.Test()
 
@@ -135,7 +135,7 @@ module Cmdlets =
                         |> Expect.wantOk "should load the added snippet"
                         |> Expect.equal
                             "should save the selected contexts"
-                            [| Store.makeSnippetEntry contexts "git status" "status" "git" |])
+                            [| Store.makeSnippetEntry contexts "git status" "status" [| "git" |] |])
 
                 test "when snippet file is invalid" {
                     use tmp = new TempFile(".snippet-predictor.json", """{"Snippets": [}""")
@@ -143,7 +143,7 @@ module Cmdlets =
                     let cmdlet = AddSnippetCommandForTest(tmp.GetSnippetPath |> Some)
                     cmdlet.Snippet <- "Add-Snippet 'echo test'"
                     cmdlet.Tooltip <- "add snippet"
-                    cmdlet.Group <- "test"
+                    cmdlet.Group <- [| "test" |]
                     cmdlet.Test() |> ignore
 
                     let expected = """{"Snippets": [}""" |> normalizeNewlines
@@ -206,7 +206,7 @@ module Cmdlets =
                         {
                             Snippet = "Get-Snippet"
                             Tooltip = "get snippet"
-                            Group = "test"
+                            Group = [| "test" |]
                             PredictionContexts = PredictionContexts.Command
                         }
 
@@ -333,7 +333,7 @@ module Cmdlets =
                     let cmdlet = AddSnippetCommandForTest(None)
                     cmdlet.Snippet <- snippet
                     cmdlet.Tooltip <- "add snippet"
-                    cmdlet.Group <- "test"
+                    cmdlet.Group <- [| "test" |]
                     cmdlet.Test() |> ignore
 
                     let cmdlet = GetSnippetCommandForTest(None)
@@ -344,7 +344,7 @@ module Cmdlets =
 
                     actual.Snippet |> Expect.equal "should have correct snippet" snippet
                     actual.Tooltip |> Expect.equal "should have correct tooltip" "add snippet"
-                    actual.Group |> Expect.equal "should have correct group" "test"
+                    actual.Group |> Expect.equal "should have correct group" [| "test" |]
 
                     let cmdlet = RemoveSnippetCommandForTest(None)
                     cmdlet.Snippet <- snippet

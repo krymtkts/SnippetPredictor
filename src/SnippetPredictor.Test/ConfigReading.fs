@@ -37,7 +37,7 @@ let tests =
                     {
                         SnippetEntry.Snippet = "git status"
                         Tooltip = "status"
-                        Group = "git"
+                        Group = [| "git" |]
                         PredictionContexts = PredictionContexts.Command ||| PredictionContexts.Pipeline
                     }
 
@@ -80,7 +80,7 @@ let tests =
 [<Tests>]
 let tests_groupIdentifiers =
     let makeEntry group =
-        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" group
+        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" [| group |]
 
     let isRejected (action: unit -> unit) =
         try
@@ -96,7 +96,7 @@ let tests_groupIdentifiers =
                 [| "a"; "abcdefghijkl" |]
                 |> Array.iter (fun group ->
                     (makeEntry group).Group
-                    |> Expect.equal "should preserve a valid Group identifier" group)
+                    |> Expect.equal "should preserve a valid Group identifier" [| group |])
             }
 
             test "rejects identifiers outside the supported format" {
@@ -119,7 +119,7 @@ let tests_groupIdentifiers =
                                 {
                                     SnippetEntry.Snippet = "git status"
                                     Tooltip = "status"
-                                    Group = "abcdefghijklm"
+                                    Group = [| "abcdefghijklm" |]
                                     PredictionContexts = PredictionContexts.Command
                                 }
                             |]

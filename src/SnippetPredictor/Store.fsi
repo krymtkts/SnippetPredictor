@@ -11,7 +11,7 @@ module Store =
         predictionContexts: PredictionContexts array ->
         snippet: string ->
         tooltip: string ->
-        group: string | null ->
+        group: string array | null ->
             SnippetEntry
 
     val loadSnippets: getSnippetPath: (unit -> string) -> Result<SnippetEntry array, string>

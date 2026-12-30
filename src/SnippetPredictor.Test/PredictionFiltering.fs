@@ -14,15 +14,19 @@ let private both = PredictionContexts.Command ||| PredictionContexts.Pipeline
 
 let private entries =
     [|
-        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "command prefix" "command"
-        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "git diff" "pipeline prefix" "pipeline"
-        Store.makeSnippetEntry [| both |] "digit" "both substring" "both"
-        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git commit" "identifier prefix" "private"
-        Store.makeSnippetEntry [| both |] "Write-Host git" "both word" "both"
-        Store.makeSnippetEntry [| both |] "git" "both exact" "both"
-        Store.makeSnippetEntry [| both |] "git log" "prefix" "both"
-        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "Write-Host ':'" "pipeline colon" "pipeline"
-        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "Write-Host '::'" "identifier colon" "private"
+        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "command prefix" [| "command" |]
+        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "git diff" "pipeline prefix" [| "pipeline" |]
+        Store.makeSnippetEntry [| both |] "digit" "both substring" [| "both" |]
+        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git commit" "identifier prefix" [| "private" |]
+        Store.makeSnippetEntry [| both |] "Write-Host git" "both word" [| "both" |]
+        Store.makeSnippetEntry [| both |] "git" "both exact" [| "both" |]
+        Store.makeSnippetEntry [| both |] "git log" "prefix" [| "both" |]
+        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "Write-Host ':'" "pipeline colon" [| "pipeline" |]
+        Store.makeSnippetEntry
+            [| PredictionContexts.IdentifierOnly |]
+            "Write-Host '::'"
+            "identifier colon"
+            [| "private" |]
     |]
 
 let private configuration snippets restricted sensitive =
@@ -38,7 +42,15 @@ let private expected leadingInput indices =
     indices
     |> Array.map (fun index ->
         let entry = entries[index]
-        leadingInput + entry.Snippet, $"[{entry.Group}]{entry.Tooltip}")
+
+        let tooltip =
+            match entry.Group with
+            | null -> entry.Tooltip
+            | groups ->
+                let groupLabel = String.Join(",", groups)
+                $"[{groupLabel}]{entry.Tooltip}"
+
+        leadingInput + entry.Snippet, tooltip)
 
 [<Tests>]
 let tests =

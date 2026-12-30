@@ -1259,7 +1259,10 @@ Describe 'SnippetPredictor' {
             @{ Name = 'twelve-character'; Group = 'abcdefghijkl' }
         ) {
             Add-Snippet 'git status' -Group $Group
-            (Get-Snippet).Group | Should -Be $Group
+            $entry = Get-Snippet
+            $entry.Group -is [string[]] | Should -BeTrue
+            $entry.Group.Count | Should -Be 1
+            $entry.Group[0] | Should -Be $Group
         }
         It 'should reject <Name> without changing the configuration' -TestCases @(
             @{ Name = 'an empty identifier'; Group = '' }

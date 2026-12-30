@@ -39,9 +39,10 @@ type AddSnippetCommand() =
     [<Parameter(Position = 2,
                 Mandatory = false,
                 ValueFromPipelineByPropertyName = true,
-                HelpMessage = "The group of the snippet")>]
+                HelpMessage = "The groups of the snippet")>]
+    [<ValidateCount(1, Group.maxGroupsPerSnippet)>]
     [<ValidatePattern(Group.pattern)>]
-    member val Group: string | null = null with get, set
+    member val Group: string array | null = null with get, set
 
     [<Parameter(Mandatory = false,
                 ValueFromPipelineByPropertyName = true,

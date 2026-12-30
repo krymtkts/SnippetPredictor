@@ -20,13 +20,13 @@ let private entries: SnippetEntry array =
         {
             Snippet = "git status --short"
             Tooltip = "status"
-            Group = "git"
+            Group = [| "git" |]
             PredictionContexts = PredictionContexts.Command ||| PredictionContexts.Pipeline
         }
         {
             Snippet = "git"
             Tooltip = "exact"
-            Group = "git"
+            Group = [| "git" |]
             PredictionContexts = PredictionContexts.Command ||| PredictionContexts.Pipeline
         }
         {

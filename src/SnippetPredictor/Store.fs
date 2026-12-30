@@ -27,9 +27,9 @@ module Store =
         (predictionContexts: PredictionContexts array)
         (snippet: string)
         (tooltip: string)
-        (group: string | null)
+        (group: string array | null)
         =
-        Group.validate group |> ignore
+        Group.validateMembership group |> ignore
 
         let permissions =
             match predictionContexts with

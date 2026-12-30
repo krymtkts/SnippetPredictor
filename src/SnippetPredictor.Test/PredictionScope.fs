@@ -16,13 +16,13 @@ let private entries =
         {
             Snippet = "git status"
             Tooltip = "working tree"
-            Group = "git"
+            Group = [| "git" |]
             PredictionContexts = PredictionContexts.Command
         }
         {
             Snippet = "git"
             Tooltip = "git command"
-            Group = "git"
+            Group = [| "git" |]
             PredictionContexts = PredictionContexts.Command
         }
         {
@@ -183,7 +183,7 @@ let tests =
                     {
                         Snippet = "git log"
                         Tooltip = "history"
-                        Group = "git"
+                        Group = [| "git" |]
                         PredictionContexts = PredictionContexts.Command
                     }
                 |]

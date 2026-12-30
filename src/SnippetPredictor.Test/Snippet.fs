@@ -953,7 +953,7 @@ let tests_parseSnippets =
                                 {
                                     SnippetEntry.Snippet = "echo 'example'"
                                     SnippetEntry.Tooltip = "example tooltip"
-                                    SnippetEntry.Group = "group"
+                                    SnippetEntry.Group = [| "group" |]
                                     SnippetEntry.PredictionContexts = PredictionContexts.Command
                                 }
                             |]
@@ -1140,7 +1140,7 @@ module getPredictiveSuggestions =
             {
                 SnippetEntry.Snippet = "echo 'example'"
                 SnippetEntry.Tooltip = "example  tooltip"
-                SnippetEntry.Group = "group"
+                SnippetEntry.Group = [| "group" |]
                 SnippetEntry.PredictionContexts = PredictionContexts.Command
             }
 
@@ -1153,12 +1153,14 @@ module getPredictiveSuggestions =
             }
 
         let entryToSuggestion snippet =
-            PredictiveSuggestion(
-                snippet.Snippet,
+            let tooltip =
                 match snippet.Group with
                 | null -> snippet.Tooltip
-                | _ -> $"[{snippet.Group}]{snippet.Tooltip}"
-            )
+                | groups ->
+                    let groupLabel = String.Join(",", groups)
+                    $"[{groupLabel}]{snippet.Tooltip}"
+
+            PredictiveSuggestion(snippet.Snippet, tooltip)
 
         let asserter (expected: PredictiveSuggestion) (actual: PredictiveSuggestion) =
             actual.SuggestionText = expected.SuggestionText
@@ -2163,7 +2165,7 @@ let tests_loadSnippets =
                         {
                             SnippetEntry.Snippet = "echo 'example'"
                             SnippetEntry.Tooltip = "example  tooltip"
-                            SnippetEntry.Group = "group"
+                            SnippetEntry.Group = [| "group" |]
                             SnippetEntry.PredictionContexts = PredictionContexts.Command
                         }
                         {
@@ -2175,7 +2177,7 @@ let tests_loadSnippets =
                         {
                             SnippetEntry.Snippet = "Write-Host gr"
                             SnippetEntry.Tooltip = "example 2"
-                            SnippetEntry.Group = "gr"
+                            SnippetEntry.Group = [| "gr" |]
                             SnippetEntry.PredictionContexts = PredictionContexts.Command
                         }
 
@@ -2354,7 +2356,7 @@ module addAndRemoveSnippets =
                         {
                             SnippetEntry.Snippet = "echo '4'"
                             SnippetEntry.Tooltip = "4 tooltip"
-                            SnippetEntry.Group = "group4"
+                            SnippetEntry.Group = [| "group4" |]
                             SnippetEntry.PredictionContexts = PredictionContexts.Command
                         }
                     |]
@@ -2461,8 +2463,8 @@ module GroupJsonConverter =
                     reader.Read() |> ignore // "key"
                     reader.Read() |> ignore // null
 
-                    let result: string | null =
-                        GroupJsonConverter().Read(&reader, typeof<string>, JsonSerializerOptions())
+                    let result: string array | null =
+                        GroupJsonConverter().Read(&reader, typeof<string array>, JsonSerializerOptions())
 
                     match result with
                     | null -> ()

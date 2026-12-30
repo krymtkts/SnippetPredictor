@@ -11,7 +11,7 @@ open SnippetPredictorTest.Utility.PredictionFixture
 open SnippetPredictorTest.Snippet.CacheDisposeBehavior
 
 let private entry text =
-    Store.makeSnippetEntry [| PredictionContexts.Command |] text "tooltip only" "group"
+    Store.makeSnippetEntry [| PredictionContexts.Command |] text "tooltip only" [| "group" |]
 
 let private configuration sensitive restricted entries =
     JsonSerializer.Serialize
