@@ -7,6 +7,10 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 ## [Unreleased]
 
+### Added
+
+- Support up to nine unique group IDs per snippet through the `Group` property.
+
 ### Changed
 
 - Require non-null Group IDs to contain 1-12 ASCII letters or digits.

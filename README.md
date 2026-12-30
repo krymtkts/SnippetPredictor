@@ -133,7 +133,7 @@ First, set up your `~/.snippet-predictor.json` file.
 The easiest way to do this is to run the `Add-Snippet` command:
 
 ```powershell
-Add-Snippet "echo 'hello'" -Tooltip 'say hello' -Group 'greeting'
+Add-Snippet "echo 'hello'" -Tooltip 'say hello' -Group @('greeting', 'shell')
 ```
 
 The configuration loader and `Add-Snippet` reject exact duplicate snippet text.
@@ -148,11 +148,16 @@ You can also create the file manually if you prefer.
     {
       "Snippet": "echo 'hello'",
       "Tooltip": "say hello.",
-      "Group": "greeting"
+      "Group": ["greeting", "shell"]
     }
   ]
 }
 ```
+
+A snippet can be ungrouped or belong to one to nine groups.
+Group IDs must be unique within a snippet under case-sensitive comparison.
+Their order is preserved.
+The configuration stores one group as a string and multiple groups as an array.
 
 ### Search snippets
 
