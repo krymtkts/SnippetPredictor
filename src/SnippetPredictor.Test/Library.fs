@@ -80,6 +80,21 @@ module Cmdlets =
             "AddSnippet"
             [
 
+                test "declares group count validation" {
+                    let attributes =
+                        match typeof<AddSnippetCommand>.GetProperty("Group") with
+                        | null -> [||]
+                        | property -> property.GetCustomAttributes(typeof<ValidateCountAttribute>, false)
+
+                    attributes |> Expect.hasLength "should have one ValidateCount attribute" 1
+
+                    let attribute = attributes[0] :?> ValidateCountAttribute
+                    attribute.MinLength |> Expect.equal "should require at least one group" 1
+
+                    attribute.MaxLength
+                    |> Expect.equal "should allow up to the configured maximum groups" Group.maxGroupsPerSnippet
+                }
+
                 test "when snippet file is valid" {
                     use tmp = new TempFile(".snippet-predictor.json", """{"Snippets": []}""")
 

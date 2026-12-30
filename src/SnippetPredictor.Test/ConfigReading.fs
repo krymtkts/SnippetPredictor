@@ -1,6 +1,7 @@
 module SnippetPredictorTest.ConfigReading
 
 open System.IO
+open System.Text.Json
 open Expecto
 open Expecto.Flip
 open SnippetPredictor
@@ -89,6 +90,23 @@ let tests_groupIdentifiers =
         with :? SnippetConfigValidationException ->
             true
 
+    let readGroup json =
+        use file = new TempFile(Config.snippetFilesName, json)
+
+        match load (file.GetSnippetPath()) with
+        | Config.ConfigState.Valid config ->
+            match config.Snippets with
+            | null -> failtest "Expected a snippet entry"
+            | snippets -> snippets[0].Group
+        | _ -> failtest "Expected a valid configuration"
+
+    let isInvalidGroupJson json =
+        use file = new TempFile(Config.snippetFilesName, json)
+
+        match load (file.GetSnippetPath()) with
+        | Config.ConfigState.Invalid _ -> true
+        | _ -> false
+
     testList
         "Group identifier validation"
         [
@@ -97,6 +115,102 @@ let tests_groupIdentifiers =
                 |> Array.iter (fun group ->
                     (makeEntry group).Group
                     |> Expect.equal "should preserve a valid Group identifier" [| group |])
+            }
+
+            test "accepts case-distinct memberships and preserves their order" {
+                let entry =
+                    Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" [| "Git"; "git" |]
+
+                entry.Group
+                |> Expect.equal "should retain distinct group IDs in order" [| "Git"; "git" |]
+            }
+
+            test "rejects empty, duplicate, and over-limit memberships" {
+                let invalidGroups =
+                    [|
+                        [||]
+                        [| "git"; "git" |]
+                        Array.init (Group.maxGroupsPerSnippet + 1) (fun index -> $"g{index}")
+                    |]
+
+                invalidGroups
+                |> Array.iter (fun groups ->
+                    (fun () ->
+                        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" groups
+                        |> ignore)
+                    |> isRejected
+                    |> Expect.isTrue "should reject an invalid group membership array")
+            }
+
+            test "reads a scalar group as a singleton array" {
+                readGroup """{"Snippets":[{"Snippet":"git status","Group":"git"}]}"""
+                |> Expect.equal "should preserve the legacy group value" [| "git" |]
+            }
+
+            test "reads an ordered group array" {
+                readGroup """{"Snippets":[{"Snippet":"git status","Group":["work","git"]}]}"""
+                |> Expect.equal "should preserve group order" [| "work"; "git" |]
+            }
+
+            test "rejects invalid group arrays while reading configuration" {
+                let duplicate = """{"Snippets":[{"Snippet":"git status","Group":["git","git"]}]}"""
+                let empty = """{"Snippets":[{"Snippet":"git status","Group":[]}]}"""
+                let nullMember = """{"Snippets":[{"Snippet":"git status","Group":["git",null]}]}"""
+
+                let tooMany =
+                    Array.init (Group.maxGroupsPerSnippet + 1) (fun index -> $"\"g{index}\"")
+                    |> String.concat ","
+                    |> fun groups -> $"{{\"Snippets\":[{{\"Snippet\":\"git status\",\"Group\":[{groups}]}}]}}"
+
+                [| duplicate; empty; nullMember; tooMany |]
+                |> Array.iter (fun json ->
+                    isInvalidGroupJson json
+                    |> Expect.isTrue "should reject invalid group membership JSON")
+            }
+
+            test "writes one group as a string and multiple groups as an ordered array" {
+                use file = new TempFile(Config.snippetFilesName, "{}")
+
+                let config =
+                    {
+                        SearchCaseSensitive = false
+                        PredictOnlyWithIdentifier = false
+                        Snippets =
+                            [|
+                                Store.makeSnippetEntry
+                                    [| PredictionContexts.Command |]
+                                    "git status"
+                                    "status"
+                                    [| "git" |]
+                                Store.makeSnippetEntry
+                                    [| PredictionContexts.Command |]
+                                    "git log"
+                                    "log"
+                                    [| "work"; "git" |]
+                            |]
+                    }
+
+                Config.storeConfig file.GetSnippetPath config
+                |> Expect.wantOk "should save group values"
+                |> ignore
+
+                use document = JsonDocument.Parse(file.GetSnippetContent())
+
+                let entries =
+                    document.RootElement.GetProperty("Snippets").EnumerateArray() |> Seq.toArray
+
+                entries[0].GetProperty("Group").ValueKind
+                |> Expect.equal "should keep one group in the scalar form" JsonValueKind.String
+
+                entries[1].GetProperty("Group").EnumerateArray()
+                |> Seq.map (fun element ->
+                    let groupId: string | null = element.GetString()
+
+                    match groupId with
+                    | null -> failtest "Expected a string Group ID"
+                    | groupId -> groupId)
+                |> Seq.toArray
+                |> Expect.equal "should preserve multiple group order" [| "work"; "git" |]
             }
 
             test "rejects identifiers outside the supported format" {
