@@ -176,26 +176,24 @@ let tests_predictionRanking =
                         "git"
                         "git log"
                         "digit git"
-                        "git"
+                        "git show"
                         "unrelated"
                     |]
 
                 withCache false texts (fun cache ->
                     let expected =
-                        [| 3; 6; 2; 4; 1; 5; 0 |]
+                        [| 3; 2; 4; 6; 1; 5; 0 |]
                         |> Array.map (fun index -> texts[index], $"[git]tooltip {index}")
 
                     for input in [ "git"; "  git  "; ":snp git"; ":git git" ] do
-                        cache
-                        |> suggestions input
-                        |> Expect.equal "should rank stably and keep duplicates" expected
+                        cache |> suggestions input |> Expect.equal "should rank stably" expected
 
                     let ranked = expected |> Array.map fst
 
                     [| ":snp git"; ":git git" |]
                     |> Array.iter (fun input ->
                         cache.getCompletionTexts input
-                        |> Expect.equal "should rank completions stably and keep duplicates" ranked)
+                        |> Expect.equal "should rank completions stably" ranked)
 
                     cache.getExactIdentifierSnippetTexts ":git"
                     |> Expect.equal "should retain accept order" texts
@@ -405,7 +403,7 @@ let tests_predictionRanking =
 
             test "preserves sparse matches and empty results" {
                 for matchIndex in [ 0; 64; 127 ] do
-                    let texts = Array.create 128 "unrelated"
+                    let texts = Array.init 128 (fun index -> $"unrelated {index}")
                     texts[matchIndex] <- "git"
 
                     withCache false texts (fun cache ->
@@ -421,21 +419,39 @@ let tests_predictionRanking =
             }
 
             test "preserves stable ranks across array growth" {
-                let samples = [| "digit"; "Write git"; "git status"; "git" |]
-
                 for count in [ 1; 4; 5; 16; 17; 129 ] do
                     let texts =
                         Array.append
-                            (Array.create 7 "unrelated")
-                            (Array.init count (fun index -> samples[index % samples.Length]))
+                            (Array.init 7 (fun index -> $"unrelated {index}"))
+                            (Array.init count (fun index ->
+                                match index % 4 with
+                                | 0 -> $"digit {index}"
+                                | 1 -> $"Write git {index}"
+                                | 2 -> $"git status {index}"
+                                | _ when index = 3 -> "git"
+                                | _ -> $"git show {index}"))
 
                     let expected =
                         [| 3; 2; 1; 0 |]
-                        |> Array.collect (fun sample ->
+                        |> Array.collect (fun expectedRank ->
                             texts
                             |> Array.mapi (fun index text -> index, text)
                             |> Array.choose (fun (index, text) ->
-                                if text = samples[sample] then
+                                let sampleIndex = index - 7
+
+                                let rank =
+                                    if sampleIndex < 0 then
+                                        -1
+                                    elif sampleIndex = 3 then
+                                        3
+                                    else
+                                        match sampleIndex % 4 with
+                                        | 2
+                                        | 3 -> 2
+                                        | 1 -> 1
+                                        | _ -> 0
+
+                                if rank = expectedRank then
                                     Some(text, $"[git]tooltip {index}")
                                 else
                                     None))
@@ -666,17 +682,7 @@ let tests_predictionRanking =
 
                     for query in [| "snp"; "kit"; "item"; "gÉ"; "é" |] do
                         let tails =
-                            [|
-                                query
-                                query.ToUpperInvariant()
-                                "ſnp"
-                                "Kit"
-                                "ıtem"
-                                "İtem"
-                                "gÈ"
-                                "Gé"
-                                "É"
-                            |]
+                            [| query; query.ToUpperInvariant(); "ſnp"; "Kit"; "ıtem"; "İtem"; "gÈ"; "Gé" |]
 
                         let texts = tails |> Array.map (fun tail -> $"x{query} x{query} {tail}")
 

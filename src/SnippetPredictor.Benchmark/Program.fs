@@ -120,14 +120,7 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                             samples[index % samples.Length]
 
                     {|
-                        Snippet =
-                            if
-                                scenario = Scenario.DistinctMatches
-                                || scenario = Scenario.DistinctDistributedKeywords
-                            then
-                                $"{text} # {index}"
-                            else
-                                text
+                        Snippet = $"{text} # {index}"
                         Tooltip =
                             if
                                 scenario = Scenario.InternalTail

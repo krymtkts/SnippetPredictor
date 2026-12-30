@@ -216,20 +216,29 @@ let tests =
                     | _ -> failtest "Expected an invalid configuration"
             }
 
-            test "preserves repeated entries and independent field values" {
+            test "preserves unique entries and independent field values" {
                 let first = Store.makeSnippetEntry [| both |] "git status" "status" "git"
 
                 let entries =
                     [|
                         first
-                        first
-                        { first with Tooltip = "other" }
-                        { first with Group = "other" }
                         { first with
+                            Snippet = "git status --short"
+                            Tooltip = "other"
+                        }
+                        { first with
+                            Snippet = "git status --branch"
+                            Group = "other"
+                        }
+                        { first with
+                            Snippet = "git status --porcelain"
                             PredictionContexts = PredictionContexts.Command
                         }
                         { first with Snippet = "git log" }
-                        { first with Tooltip = first.Snippet }
+                        { first with
+                            Snippet = "git diff"
+                            Tooltip = first.Snippet
+                        }
                     |]
 
                 use file = new TempFile(Config.snippetFilesName, """{"Snippets":[]}""")
@@ -239,14 +248,9 @@ let tests =
                 |> Expect.wantOk "should retain independent entries"
                 |> ignore
 
-                [| first |]
-                |> Store.addSnippets file.GetSnippetPath
-                |> Expect.wantOk "should allow repeated registration"
-                |> ignore
-
                 Store.loadSnippets file.GetSnippetPath
                 |> Expect.wantOk "should load every entry"
-                |> Expect.equal "should preserve values and configuration order" (Array.append entries [| first |])
+                |> Expect.equal "should preserve values and configuration order" entries
             }
 
             test "creates entries with an explicit command context" {

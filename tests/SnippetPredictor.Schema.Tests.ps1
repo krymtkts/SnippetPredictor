@@ -30,7 +30,6 @@ BeforeDiscovery {
         @{ Name = 'distinct unknown names'; Json = '{"Snippets":[{"Snippet":"git","Extra":1,"Extra ":2}]}'; Valid = $true }
         @{ Name = 'unknown root name with LF'; Json = '{"snippets\n":[null]}'; Valid = $true }
         @{ Name = 'unknown Unicode property name'; Json = '{"Snippets":[{"Snippet":"git","PredİctionContexts":0}]}'; Valid = $true }
-        @{ Name = 'repeated entries and values'; Json = '{"Snippets":[{"Snippet":"git","Tooltip":"git","Group":"git","PredictionContexts":["Command"]},{"Snippet":"git","Tooltip":"git","Group":"git","PredictionContexts":["Command"]}]}'; Valid = $true }
         foreach ($value in @('"IdentifierOnly"', '"identifieronly"', '"IDENTIFIERONLY"', '["Command","\u0050ipeline"]', '["\u0070ipeline","\u0063ommand"]')) {
             @{ Name = "valid contexts $value"; Json = '{"Snippets":[{"Snippet":"git","PredictionContexts":' + $value + '}]}'; Valid = $true }
         }
@@ -107,6 +106,14 @@ Describe 'Snippet configuration JSON Schema' {
         $state = [SnippetPredictor.Config]::parseSnippetFile($configPath).GetAwaiter().GetResult()
         $state.IsValid | Should -Be $Valid
         Test-Json -Json $Json -SchemaFile $schemaPath -ErrorAction SilentlyContinue | Should -Be $Valid
+    }
+
+    It 'leaves duplicate snippet text validation to the runtime' {
+        $json = '{"Snippets":[{"Snippet":"git","Tooltip":"git","Group":"git","PredictionContexts":["Command"]},{"Snippet":"git","Tooltip":"other","Group":"work","PredictionContexts":["Pipeline"]}]}'
+        [System.IO.File]::WriteAllText($configPath, $json)
+
+        [SnippetPredictor.Config]::parseSnippetFile($configPath).GetAwaiter().GetResult().IsValid | Should -BeFalse
+        Test-Json -Json $json -SchemaFile $schemaPath | Should -BeTrue
     }
 
     It 'conforms to the Draft 7 meta-schema' {

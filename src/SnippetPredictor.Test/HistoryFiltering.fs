@@ -84,22 +84,22 @@ let tests =
                                 |> Expect.isFalse "should ignore case-insensitive search settings")
             }
 
-            test "keeps duplicate predictions and matches registered composed text" {
+            test "matches registered composed text" {
                 let texts =
                     [|
                         "git status"
-                        "git status"
+                        "git status --short"
                         "Write-Host x; git status"
                         "Get-Process | Select-Object Name"
                     |]
 
                 withPredictor (configuration false false (Array.map entry texts)) texts.Length (fun cache suggest ->
                     cache.getCompletionTexts ":snp"
-                    |> Expect.equal "should preserve order and duplicates" texts
+                    |> Expect.equal "should preserve unique entry order" texts
 
                     suggest ":snp git status"
                     |> Array.map fst
-                    |> Expect.equal "should preserve duplicate predictions" texts[0..2]
+                    |> Expect.equal "should match all registered composed text" texts[0..2]
 
                     for text in texts do
                         cache.isRegisteredSnippet text

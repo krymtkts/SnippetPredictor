@@ -77,23 +77,30 @@ module Store =
             | ConfigState.Invalid e -> e |> toError
 
     let addSnippets (getSnippetPath: (unit -> string)) (snippets: SnippetEntry seq) =
+        let additions = Array.ofSeq snippets
+
         loadConfig getSnippetPath
         |> function
             | ConfigState.Empty ->
-                {
-                    SearchCaseSensitive = false
-                    PredictOnlyWithIdentifier = false
-                    Snippets = Array.ofSeq snippets
-                }
-                |> storeConfig getSnippetPath
+                match SnippetEntries.tryFindDuplicateText additions with
+                | Some snippet -> Error $"Duplicate snippet text: {snippet}"
+                | None ->
+                    {
+                        SearchCaseSensitive = false
+                        PredictOnlyWithIdentifier = false
+                        Snippets = additions
+                    }
+                    |> storeConfig getSnippetPath
             | ConfigState.Valid config ->
                 let newSnippets =
                     config.Snippets
                     |> function
-                        | null -> Array.ofSeq snippets
-                        | snps -> Array.append snps <| Array.ofSeq snippets
+                        | null -> additions
+                        | existing -> Array.append existing additions
 
-                { config with Snippets = newSnippets } |> storeConfig getSnippetPath
+                match SnippetEntries.tryFindDuplicateText newSnippets with
+                | Some snippet -> Error $"Duplicate snippet text: {snippet}"
+                | None -> { config with Snippets = newSnippets } |> storeConfig getSnippetPath
             | ConfigState.Invalid e -> e |> toError
 
     let removeSnippets (getSnippetPath: (unit -> string)) (snippets: string seq) =

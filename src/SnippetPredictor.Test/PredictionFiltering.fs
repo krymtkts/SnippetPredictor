@@ -15,14 +15,14 @@ let private both = PredictionContexts.Command ||| PredictionContexts.Pipeline
 let private entries =
     [|
         Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "command prefix" "command"
-        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "git" "pipeline exact" "pipeline"
+        Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "git diff" "pipeline prefix" "pipeline"
         Store.makeSnippetEntry [| both |] "digit" "both substring" "both"
-        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git log" "identifier prefix" "private"
+        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "git commit" "identifier prefix" "private"
         Store.makeSnippetEntry [| both |] "Write-Host git" "both word" "both"
         Store.makeSnippetEntry [| both |] "git" "both exact" "both"
-        Store.makeSnippetEntry [| both |] "git" "duplicate" "both"
+        Store.makeSnippetEntry [| both |] "git log" "prefix" "both"
         Store.makeSnippetEntry [| PredictionContexts.Pipeline |] "Write-Host ':'" "pipeline colon" "pipeline"
-        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "Write-Host ':'" "identifier colon" "private"
+        Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] "Write-Host '::'" "identifier colon" "private"
     |]
 
 let private configuration snippets restricted sensitive =
@@ -61,14 +61,14 @@ let tests =
                         suggest (leadingInput + "git")
                         |> Expect.equal
                             "should include only command permissions"
-                            (expected leadingInput [| 5; 6; 0; 4; 2 |])
+                            (expected leadingInput [| 5; 0; 6; 4; 2 |])
 
                     cache.getPredictiveSuggestions "git"
                     |> pairs
-                    |> Expect.equal "should filter the string-only prediction API" (expected "" [| 5; 6; 0; 4; 2 |])
+                    |> Expect.equal "should filter the string-only prediction API" (expected "" [| 5; 0; 6; 4; 2 |])
 
                     suggest "  git  "
-                    |> Expect.equal "should retain whitespace-only prefix trimming" (expected "" [| 5; 6; 0; 4; 2 |]))
+                    |> Expect.equal "should retain whitespace-only prefix trimming" (expected "" [| 5; 0; 6; 4; 2 |]))
             }
 
             test "filters pipeline positions and keeps command and identifier-only snippets out" {
@@ -85,14 +85,14 @@ let tests =
                         suggest (leadingInput + "git")
                         |> Expect.equal
                             "should include only pipeline permissions"
-                            (expected leadingInput [| 1; 5; 6; 4; 2 |]))
+                            (expected leadingInput [| 5; 1; 6; 4; 2 |]))
             }
 
             test "requires explicit pipeline permission for omitted and null settings" {
                 let json =
                     """{"Snippets":[
                         {"Snippet":"git status","Tooltip":"omitted"},
-                        {"Snippet":"git status","Tooltip":"null","PredictionContexts":null}
+                        {"Snippet":"git log","Tooltip":"null","PredictionContexts":null}
                     ]}"""
 
                 withPredictor json 2 (fun _ suggest ->
@@ -128,8 +128,12 @@ let tests =
                     let snippets =
                         [|
                             Store.makeSnippetEntry [| PredictionContexts.Command |] input "command" null
-                            Store.makeSnippetEntry [| PredictionContexts.Pipeline |] input "pipeline" null
-                            Store.makeSnippetEntry [| PredictionContexts.IdentifierOnly |] input "identifier" null
+                            Store.makeSnippetEntry [| PredictionContexts.Pipeline |] (input + " ") "pipeline" null
+                            Store.makeSnippetEntry
+                                [| PredictionContexts.IdentifierOnly |]
+                                (input + "  ")
+                                "identifier"
+                                null
                         |]
 
                     withPredictor (configuration snippets false false) snippets.Length (fun _ suggest ->
@@ -141,7 +145,7 @@ let tests =
 
             test "keeps identifier predictions completion and accept independent of context permissions" {
                 withPredictor (configuration entries false false) entries.Length (fun cache suggest ->
-                    let ranked = expected "" [| 1; 5; 6; 0; 3; 4; 2 |]
+                    let ranked = expected "" [| 5; 0; 1; 3; 6; 4; 2 |]
 
                     suggest ":snp git"
                     |> Expect.equal "should rank every permitted identifier candidate" ranked
@@ -164,7 +168,7 @@ let tests =
                     |> Expect.equal "should rank completions across contexts" (ranked |> Array.map fst)
 
                     cache.getCompletionTexts ":both git"
-                    |> Expect.equal "should only rank group members" [| "git"; "git"; "Write-Host git"; "digit" |]
+                    |> Expect.equal "should only rank group members" [| "git"; "git log"; "Write-Host git"; "digit" |]
 
                     cache.getCompletionTexts ":private git"
                     |> Expect.equal "should retain identifier-only completion" [| entries[3].Snippet |]
@@ -188,7 +192,7 @@ let tests =
                     for input in [| "git"; "Write-Host x; git"; "Get-Process | git"; "<# comment #> git" |] do
                         suggest input |> Expect.isEmpty "should suppress ordinary predictions"
 
-                    let ranked = expected "" [| 1; 5; 6; 0; 3; 4; 2 |]
+                    let ranked = expected "" [| 5; 0; 1; 3; 6; 4; 2 |]
 
                     suggest ":snp git" |> Expect.equal "should retain explicit searches" ranked
 
@@ -207,7 +211,7 @@ let tests =
                     suggest "Get-Process | git"
                     |> Expect.equal
                         "should still filter case-sensitive candidates"
-                        (expected "Get-Process | " [| 1; 5; 6; 4; 2 |]))
+                        (expected "Get-Process | " [| 5; 1; 6; 4; 2 |]))
             }
 
             test "refreshes permissions and leaves diagnostic candidates visible" {

@@ -36,8 +36,8 @@ let private entries: SnippetEntry array =
             PredictionContexts = PredictionContexts.Command ||| PredictionContexts.Pipeline
         }
         {
-            Snippet = "git"
-            Tooltip = "duplicate"
+            Snippet = "git log"
+            Tooltip = "log"
             Group = null
             PredictionContexts = PredictionContexts.Command ||| PredictionContexts.Pipeline
         }
@@ -133,7 +133,7 @@ let tests =
                         (ValueSome(struct (prefix.Length, query.Length, PredictionContexts.Command)))
             }
 
-            test "returns full lines preserving ranking tooltips and duplicates" {
+            test "returns full lines preserving ranking and tooltips" {
                 withPredictor (configuration false false) entries.Length (fun cache suggest ->
                     for prefix, query in
                         [|
@@ -160,7 +160,7 @@ let tests =
                     |> Array.map snd
                     |> Expect.equal
                         "should rank exact prefix word-start and substring matches"
-                        [| "[git]exact"; "duplicate"; "[git]status"; "word start"; "substring" |])
+                        [| "[git]exact"; "[git]status"; "log"; "word start"; "substring" |])
             }
 
             test "retains whole-line predictions for identifiers and unsupported contexts" {
