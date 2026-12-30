@@ -13,7 +13,11 @@
       <maml:para>Add snippets with tooltip to the snippet configuration.
 The snippet configuration resides in `~/.snippet-predictor.json`.
 The configuration loader and `Add-Snippet` reject exact duplicate snippet text.
-Tooltip, group, and prediction contexts do not make duplicate text unique.</maml:para>
+Tooltip, group, and prediction contexts do not make duplicate text unique.
+A snippet can belong to one to nine groups.
+Group identifiers must be unique within a snippet under case-sensitive comparison.
+Their input order is preserved.
+The configuration stores one group as a string and multiple groups as an array.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -37,9 +41,9 @@ Tooltip, group, and prediction contexts do not make duplicate text unique.</maml
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="2" aliases="none">
           <maml:name>Group</maml:name>
           <maml:description />
-          <command:parameterValue required="true" variableLength="false">string</command:parameterValue>
+          <command:parameterValue required="true" variableLength="false">string[]</command:parameterValue>
           <dev:type>
-            <maml:name>System.String</maml:name>
+            <maml:name>System.String[]</maml:name>
           </dev:type>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
@@ -56,11 +60,13 @@ Tooltip, group, and prediction contexts do not make duplicate text unique.</maml
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="true (ByPropertyName)" position="2" aliases="none">
         <maml:name>Group</maml:name>
         <maml:description>
-          <maml:para>A group identifier of 1 to 12 ASCII letters or digits</maml:para>
+          <maml:para>One to nine group identifiers of 1 to 12 ASCII letters or digits.
+Group identifiers must be unique within the snippet under case-sensitive comparison.
+The groups of the snippet</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
-          <maml:name>System.String</maml:name>
+          <maml:name>System.String[]</maml:name>
         </dev:type>
       </command:parameter>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="true (ByPropertyName)" position="Named" aliases="none">
@@ -118,6 +124,14 @@ This setting doesn't verify whether the snippet accepts pipeline input.</maml:pa
         </dev:type>
         <maml:description>
           <maml:para>Prediction contexts supplied through a matching property on a pipeline object.</maml:para>
+        </maml:description>
+      </command:inputType>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>Group identifiers supplied through a matching property on a pipeline object.</maml:para>
         </maml:description>
       </command:inputType>
     </command:inputTypes>
@@ -206,6 +220,18 @@ Add-Snippet 'git push --force-with-lease' -Group rewrite -PredictionContexts Ide
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Keep the snippet available through identifiers without suggesting it for ordinary input.</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
+      <command:example>
+        <maml:title>--------- Example 7 ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+Add-Snippet 'git status' -Group @('git', 'work')
+```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Add a snippet to multiple groups.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -565,7 +591,9 @@ Enable-SnippetPredictorKeyHandler -ExcludeSnippetsFromHistory
     <maml:description>
       <maml:para>Retrieves a saved snippets.
 The save snippets stored in the snippet configuration.
-The snippet configuration resides in `~/.snippet-predictor.json`.</maml:para>
+The snippet configuration resides in `~/.snippet-predictor.json`.
+The `Group` property is a string array for grouped snippets, including those with one group.
+It is `$null` for ungrouped snippets.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
