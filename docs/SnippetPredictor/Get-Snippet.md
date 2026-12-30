@@ -4,7 +4,7 @@ external help file: SnippetPredictor-Help.xml
 HelpUri: https://github.com/krymtkts/SnippetPredictor/blob/main/docs/SnippetPredictor/Get-Snippet.md
 Locale: en-US
 Module Name: SnippetPredictor
-ms.date: 12-30-2025
+ms.date: 12-30-2026
 PlatyPS schema version: 2024-05-01
 title: Get-Snippet
 ---
@@ -17,7 +17,7 @@ Retrieves a saved snippets.
 
 ## SYNTAX
 
-### \_\_AllParameterSets
+### __AllParameterSets
 
 ```
 Get-Snippet [<CommonParameters>]
@@ -30,6 +30,8 @@ Get-Snippet [<CommonParameters>]
 Retrieves a saved snippets.
 The save snippets stored in the snippet configuration.
 The snippet configuration resides in `~/.snippet-predictor.json`.
+The `Group` property is a string array for grouped snippets, including those with one group.
+It is `$null` for ungrouped snippets.
 
 ## EXAMPLES
 
@@ -45,10 +47,10 @@ Retrieves a saved snippets.
 
 ### CommonParameters
 
-This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable,
--InformationAction, -InformationVariable, -OutBuffer, -OutVariable, -PipelineVariable,
--ProgressAction, -Verbose, -WarningAction, and -WarningVariable. For more information, see
-[about_CommonParameters](https://go.microsoft.com/fwlink/?LinkID=113216).
+This cmdlet supports `-Debug`, `-ErrorAction`, `-ErrorVariable`, and `-InformationAction`.
+It also supports `-InformationVariable`, `-OutBuffer`, `-OutVariable`, and `-PipelineVariable`.
+Other common parameters are `-ProgressAction`, `-Verbose`, `-WarningAction`, and `-WarningVariable`.
+For more information, see [about_CommonParameters](https://go.microsoft.com/fwlink/?LinkID=113216).
 
 ## INPUTS
 

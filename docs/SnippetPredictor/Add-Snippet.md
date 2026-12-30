@@ -4,7 +4,7 @@ external help file: SnippetPredictor-Help.xml
 HelpUri: https://github.com/krymtkts/SnippetPredictor/blob/main/docs/SnippetPredictor/Add-Snippet.md
 Locale: en-US
 Module Name: SnippetPredictor
-ms.date: 10-17-2026
+ms.date: 12-30-2026
 PlatyPS schema version: 2024-05-01
 title: Add-Snippet
 ---
@@ -17,10 +17,10 @@ Add snippets with tooltip to the snippet configuration.
 
 ## SYNTAX
 
-### \_\_AllParameterSets
+### __AllParameterSets
 
 ```
-Add-Snippet [-Snippet] <string> [[-Tooltip] <string>] [[-Group] <string>]
+Add-Snippet [-Snippet] <string> [[-Tooltip] <string>] [[-Group] <string[]>]
  [-PredictionContexts <PredictionContexts[]>] [<CommonParameters>]
 ```
 
@@ -32,6 +32,10 @@ Add snippets with tooltip to the snippet configuration.
 The snippet configuration resides in `~/.snippet-predictor.json`.
 The configuration loader and `Add-Snippet` reject exact duplicate snippet text.
 Tooltip, group, and prediction contexts do not make duplicate text unique.
+A snippet can belong to one to nine groups.
+Group identifiers must be unique within a snippet under case-sensitive comparison.
+Their input order is preserved.
+The configuration stores one group as a string and multiple groups as an array.
 
 ## EXAMPLES
 
@@ -84,14 +88,24 @@ Add-Snippet 'git push --force-with-lease' -Group rewrite -PredictionContexts Ide
 
 Keep the snippet available through identifiers without suggesting it for ordinary input.
 
+### Example 7
+
+```powershell
+Add-Snippet 'git status' -Group @('git', 'work')
+```
+
+Add a snippet to multiple groups.
+
 ## PARAMETERS
 
 ### -Group
 
-A group identifier of 1 to 12 ASCII letters or digits
+One to nine group identifiers of 1 to 12 ASCII letters or digits.
+Group identifiers must be unique within the snippet under case-sensitive comparison.
+The groups of the snippet
 
 ```yaml
-Type: System.String
+Type: System.String[]
 DefaultValue: ""
 SupportsWildcards: false
 Aliases: []
@@ -181,10 +195,10 @@ HelpMessage: ""
 
 ### CommonParameters
 
-This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable,
--InformationAction, -InformationVariable, -OutBuffer, -OutVariable, -PipelineVariable,
--ProgressAction, -Verbose, -WarningAction, and -WarningVariable. For more information, see
-[about_CommonParameters](https://go.microsoft.com/fwlink/?LinkID=113216).
+This cmdlet supports `-Debug`, `-ErrorAction`, `-ErrorVariable`, and `-InformationAction`.
+It also supports `-InformationVariable`, `-OutBuffer`, `-OutVariable`, and `-PipelineVariable`.
+Other common parameters are `-ProgressAction`, `-Verbose`, `-WarningAction`, and `-WarningVariable`.
+For more information, see [about_CommonParameters](https://go.microsoft.com/fwlink/?LinkID=113216).
 
 ## INPUTS
 
@@ -195,6 +209,10 @@ The snippet string to add.
 ### SnippetPredictor.PredictionContexts[]
 
 Prediction contexts supplied through a matching property on a pipeline object.
+
+### System.String[]
+
+Group identifiers supplied through a matching property on a pipeline object.
 
 ## OUTPUTS
 
