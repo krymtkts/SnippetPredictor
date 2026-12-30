@@ -54,7 +54,7 @@ The snippet configuration resides in `~/.snippet-predictor.json`.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="true (ByPropertyName)" position="2" aliases="none">
         <maml:name>Group</maml:name>
         <maml:description>
-          <maml:para>The group of the snippet</maml:para>
+          <maml:para>A group identifier of 1 to 12 ASCII letters or digits</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         <dev:type>
