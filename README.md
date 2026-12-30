@@ -136,6 +136,9 @@ The easiest way to do this is to run the `Add-Snippet` command:
 Add-Snippet "echo 'hello'" -Tooltip 'say hello' -Group 'greeting'
 ```
 
+The configuration loader and `Add-Snippet` reject exact duplicate snippet text.
+Tooltip, group, and prediction contexts do not make duplicate text unique.
+
 This will create a file with the following content.
 You can also create the file manually if you prefer.
 
@@ -197,7 +200,7 @@ The search targets the final command even when the cursor is elsewhere in the li
 It also works inside supported unfinished blocks on a single line, such as `& { git`.
 The command's position in the inner pipeline determines its prediction context.
 Matching doesn't check whether a snippet accepts pipeline input.
-Commands with redirections, invocation operators, or subexpression arguments aren't replaced directly.
+Redirections, invocation operators, and subexpression arguments prevent contextual replacement.
 These commands use the existing whole-line search with `Command` snippets instead.
 Replacement inside strings or comments isn't supported.
 
