@@ -79,10 +79,11 @@
       "default": ""
     },
     "Group": {
-      "$comment": "NOTE: The runtime regex accepts a final LF. Preserve this compatibility until the runtime contract changes.",
-      "description": "Alphanumeric group identifier. Omitted or null leaves the snippet ungrouped.",
+      "description": "Group identifier containing 1 to 12 ASCII letters or digits. Omitted or null leaves the snippet ungrouped.",
       "type": ["string", "null"],
-      "pattern": "^[A-Za-z0-9]+\\n?$(?![\\s\\S])"
+      "minLength": 1,
+      "maxLength": 12,
+      "pattern": "^[A-Za-z0-9]+$(?![\\s\\S])"
     },
     "PredictionContexts": {
       "description": "Ordinary prediction positions. Omitted or null uses Command; identifier-based predictions, completion and accept handlers remain available.",
