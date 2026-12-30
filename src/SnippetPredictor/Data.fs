@@ -141,6 +141,13 @@ type SnippetEntry =
         PredictionContexts: PredictionContexts
     }
 
+module internal SnippetEntries =
+    let tryFindDuplicateText (entries: SnippetEntry seq) =
+        let seen = HashSet<string>(StringComparer.Ordinal)
+
+        entries
+        |> Seq.tryPick (fun entry -> if seen.Add entry.Snippet then None else Some entry.Snippet)
+
 type SnippetEntryJsonConverter() =
     inherit JsonConverter<SnippetEntry>()
 
@@ -254,6 +261,15 @@ type internal SnippetConfigJsonConverter(options: JsonSerializerOptions) =
                 JsonProperties.add names property.Name
 
         JsonSerializer.Deserialize<SnippetConfig>(root, readOptions)
+        |> function
+            | null -> null
+            | config ->
+                match config.Snippets with
+                | null -> config
+                | snippets ->
+                    match SnippetEntries.tryFindDuplicateText snippets with
+                    | Some snippet -> raise (SnippetConfigValidationException($"Duplicate snippet text: {snippet}"))
+                    | None -> config
 
     override _.Write(_writer: Utf8JsonWriter, _value: SnippetConfig, _options: JsonSerializerOptions) =
         NotSupportedException("SnippetConfigJsonConverter is only used for deserialization.")
