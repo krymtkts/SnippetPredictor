@@ -158,8 +158,7 @@ Filter snippets in your `~/.snippet-predictor.json` file using the following key
 - Use `:snp {input}` to search for `{input}` in the `Snippet` field.
 - Use `:tip {input}` to search for `{input}` in the `Tooltip` field.
 - Use `:{group} {input}` to search for `{input}` in the `Snippet` field for snippets in a specified `Group`.
-  - Allowed characters for the `Group` field: `^[a-zA-Z0-9]+$`.
-    (Group names must consist of alphanumeric characters.)
+  - Group identifiers must contain 1 to 12 ASCII letters or digits.
   - Typing a partial group name (e.g., `:p`) suggests matching groups like `:pwsh`.
 
 Predictions rank exact matches first, followed by prefix, word-start, and other substring matches.
