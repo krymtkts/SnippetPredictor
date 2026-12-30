@@ -30,6 +30,8 @@ Add-Snippet [-Snippet] <string> [[-Tooltip] <string>] [[-Group] <string>]
 
 Add snippets with tooltip to the snippet configuration.
 The snippet configuration resides in `~/.snippet-predictor.json`.
+The configuration loader and `Add-Snippet` reject exact duplicate snippet text.
+Tooltip, group, and prediction contexts do not make duplicate text unique.
 
 ## EXAMPLES
 
