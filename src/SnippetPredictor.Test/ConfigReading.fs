@@ -76,3 +76,60 @@ let tests =
                 |> expectInvalid "'An error occurred while reading .snippet-predictor.json'"
             }
         ]
+
+[<Tests>]
+let tests_groupIdentifiers =
+    let makeEntry group =
+        Store.makeSnippetEntry [| PredictionContexts.Command |] "git status" "status" group
+
+    let isRejected (action: unit -> unit) =
+        try
+            action ()
+            false
+        with :? SnippetConfigValidationException ->
+            true
+
+    testList
+        "Group identifier validation"
+        [
+            test "accepts one- and twelve-character identifiers" {
+                [| "a"; "abcdefghijkl" |]
+                |> Array.iter (fun group ->
+                    (makeEntry group).Group
+                    |> Expect.equal "should preserve a valid Group identifier" group)
+            }
+
+            test "rejects identifiers outside the supported format" {
+                [| ""; "abcdefghijklm"; "git\n"; "git\r"; "git\r\n"; "é" |]
+                |> Array.iter (fun group ->
+                    (fun () -> makeEntry group |> ignore)
+                    |> isRejected
+                    |> Expect.isTrue $"should reject Group identifier {group}")
+            }
+
+            test "does not serialize invalid Group identifiers from direct records" {
+                use file = new TempFile(Config.snippetFilesName, "{}")
+
+                let config =
+                    {
+                        SearchCaseSensitive = false
+                        PredictOnlyWithIdentifier = false
+                        Snippets =
+                            [|
+                                {
+                                    SnippetEntry.Snippet = "git status"
+                                    Tooltip = "status"
+                                    Group = "abcdefghijklm"
+                                    PredictionContexts = PredictionContexts.Command
+                                }
+                            |]
+                    }
+
+                (fun () -> Config.storeConfig file.GetSnippetPath config |> ignore)
+                |> isRejected
+                |> Expect.isTrue "should reject an invalid Group identifier while writing"
+
+                file.GetSnippetContent()
+                |> Expect.equal "should leave the configuration unchanged" "{}"
+            }
+        ]

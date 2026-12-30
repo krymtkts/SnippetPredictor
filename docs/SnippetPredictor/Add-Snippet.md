@@ -86,7 +86,7 @@ Keep the snippet available through identifiers without suggesting it for ordinar
 
 ### -Group
 
-The group of the snippet
+A group identifier of 1 to 12 ASCII letters or digits
 
 ```yaml
 Type: System.String

@@ -29,6 +29,8 @@ module Store =
         (tooltip: string)
         (group: string | null)
         =
+        Group.validate group |> ignore
+
         let permissions =
             match predictionContexts with
             | contexts when contexts.Length = 0 ->

@@ -20,7 +20,9 @@ BeforeDiscovery {
         @{ Name = 'null entry settings'; Json = '{"Snippets":[{"Snippet":"git","Tooltip":null,"Group":null,"PredictionContexts":null}]}'; Valid = $true }
         @{ Name = 'empty tooltip'; Json = '{"Snippets":[{"Snippet":"git","Tooltip":""}]}'; Valid = $true }
         @{ Name = 'alphanumeric group'; Json = '{"Snippets":[{"Snippet":"git","Group":"Git123"}]}'; Valid = $true }
-        @{ Name = 'group with final LF'; Json = '{"Snippets":[{"Snippet":"git","Group":"git\n"}]}'; Valid = $true }
+        @{ Name = 'single-character group'; Json = '{"Snippets":[{"Snippet":"git","Group":"a"}]}'; Valid = $true }
+        @{ Name = 'maximum-length group'; Json = '{"Snippets":[{"Snippet":"git","Group":"abcdefghijkl"}]}'; Valid = $true }
+        @{ Name = 'group with final LF'; Json = '{"Snippets":[{"Snippet":"git","Group":"git\n"}]}'; Valid = $false }
         @{ Name = 'lowercase property names'; Json = '{"snippets":[{"snippet":"git","tooltip":"status","group":"git","predictioncontexts":["command"]}],"searchcasesensitive":false,"predictonlywithidentifier":true}'; Valid = $true }
         @{ Name = 'uppercase snippet property'; Json = '{"SNIPPETS":[{"SNIPPET":"git"}]}'; Valid = $true }
         @{ Name = 'escaped property name'; Json = '{"Snippets":[{"\u0053nippet":"git"}]}'; Valid = $true }
@@ -62,7 +64,7 @@ BeforeDiscovery {
                 @{ Name = "invalid $name $value"; Json = '{"Snippets":[{"Snippet":"git","' + $name + '":' + $value + '}]}'; Valid = $false }
             }
         }
-        foreach ($value in @('""', '" "', '"git-1"', '"git_1"', '"git\r"', '"git\r\n"', '"git\n\n"', '"git\u2028"')) {
+        foreach ($value in @('""', '" "', '"abcdefghijklm"', '"git-1"', '"git_1"', '"git\r"', '"git\r\n"', '"git\n\n"', '"git\u2028"')) {
             @{ Name = "invalid Group $value"; Json = '{"Snippets":[{"Snippet":"git","Group":' + $value + '}]}'; Valid = $false }
         }
         foreach ($value in @('false', '1', '{}', '[]', '"Command"', '"IdentifierOnly\n"', '["IdentifierOnly"]', '["IdentifierOnly","IdentifierOnly"]', '["Command","IdentifierOnly"]', '["Command",null]', '["Command",true]', '["Pipeline",1]', '["Command",""]', '["Command"," Pipeline"]', '["Command","Pipeline\n"]', '["Unsupported"]', '["Command","\u0043ommand"]', '["Pipeline","\u0050ipeline"]', '["Command","\u0063ommand"]')) {
