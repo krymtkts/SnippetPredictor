@@ -7,6 +7,10 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep null Group values ungrouped instead of converting them to empty strings.
+
 ## [0.12.0] - 2026-12-19
 
 ### Added
