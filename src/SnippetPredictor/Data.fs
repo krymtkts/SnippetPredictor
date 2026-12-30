@@ -34,22 +34,22 @@ module Group =
 
     let regex = Regex(pattern)
 
-    let validate (value: string | null) =
+    let validate (value: string | null) : string | null =
         match value with
-        | null -> ""
+        | null -> null
         | value when regex.IsMatch(value) -> value
         | value ->
             SnippetConfigValidationException(sprintf "Invalid characters in group: %s" value)
             |> raise
 
 type GroupJsonConverter() =
-    inherit JsonConverter<string>()
+    inherit JsonConverter<string | null>()
 
     override _.Read(reader: byref<Utf8JsonReader>, _typeToConvert: Type, options: JsonSerializerOptions) =
         reader.GetString() |> Group.validate
 
-    override _.Write(writer: Utf8JsonWriter, value: string, options: JsonSerializerOptions) =
-        value |> writer.WriteStringValue
+    override _.Write(writer: Utf8JsonWriter, value: string | null, options: JsonSerializerOptions) =
+        value |> Group.validate |> writer.WriteStringValue
 
 [<Flags>]
 type PredictionContexts =
