@@ -1001,6 +1001,12 @@ let tests_parseSnippets =
                     }
             }
 
+            test "when JSON has an empty group" {
+                """{"snippets":[{"snippet": "echo 'example'", "tooltip": "example tooltip", "group": ""}]}"""
+                |> Config.parseSnippets
+                |> expectInvalidTooltip "Invalid characters in group"
+            }
+
             test "when JSON has snippet that has group with disallowed characters" {
                 """{"snippets":[{"snippet": "echo 'example'", "tooltip": "example tooltip", "group": "group!"}]}"""
                 |> Config.parseSnippets
@@ -2440,7 +2446,7 @@ module GroupJsonConverter =
             "GroupJsonConverter"
             [
 
-                test "when the value is null " {
+                test "when the value is null" {
                     let json = """{"key": null}"""
                     let mutable reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json))
 
@@ -2452,9 +2458,8 @@ module GroupJsonConverter =
                         GroupJsonConverter().Read(&reader, typeof<string>, JsonSerializerOptions())
 
                     match result with
-                    | null -> failtest "Expected empty string but got null"
-                    | value when value.Length = 0 -> ()
-                    | _ -> failtest "Expected empty string but got a different value"
+                    | null -> ()
+                    | _ -> failtest "Expected null"
                 }
 
             ]
