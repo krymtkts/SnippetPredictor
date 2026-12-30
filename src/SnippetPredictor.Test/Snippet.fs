@@ -1004,7 +1004,7 @@ let tests_parseSnippets =
             test "when JSON has an empty group" {
                 """{"snippets":[{"snippet": "echo 'example'", "tooltip": "example tooltip", "group": ""}]}"""
                 |> Config.parseSnippets
-                |> expectInvalidTooltip "Invalid characters in group"
+                |> expectInvalidTooltip "Group ID must contain 1 to 12 ASCII letters or digits"
             }
 
             test "when JSON has snippet that has group with disallowed characters" {

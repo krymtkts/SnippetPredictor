@@ -1250,6 +1250,32 @@ Describe 'SnippetPredictor' {
             Get-Snippet | Should -Be $null
         }
     }
+    Context 'Group identifier' {
+        BeforeEach {
+            [System.IO.File]::WriteAllText($configFilePath, '{"Snippets":[]}')
+        }
+        It 'should accept <Name> identifiers' -TestCases @(
+            @{ Name = 'one-character'; Group = 'a' }
+            @{ Name = 'twelve-character'; Group = 'abcdefghijkl' }
+        ) {
+            Add-Snippet 'git status' -Group $Group
+            (Get-Snippet).Group | Should -Be $Group
+        }
+        It 'should reject <Name> without changing the configuration' -TestCases @(
+            @{ Name = 'an empty identifier'; Group = '' }
+            @{ Name = 'an identifier longer than twelve characters'; Group = 'abcdefghijklm' }
+            @{ Name = 'an identifier ending in LF'; Group = "git`n" }
+            @{ Name = 'an identifier ending in CR'; Group = "git`r" }
+            @{ Name = 'an identifier ending in CRLF'; Group = "git`r`n" }
+            @{ Name = 'a non-ASCII identifier'; Group = 'é' }
+        ) {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Add-Snippet 'git status' -Group $Group -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+    }
     Context 'Add-Snippet' {
         It 'Given the Add-Snippet command, it should add a snippet' {
             Add-Snippet 'echo Hello' 'say Hello'
