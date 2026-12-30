@@ -30,7 +30,7 @@ module internal JsonProperties =
 // NOTE: A static let generates unreachable code, so this module is used instead for coverage.
 module Group =
     [<Literal>]
-    let pattern = "^[A-Za-z0-9]+$"
+    let pattern = @"\A[A-Za-z0-9]{1,12}\z"
 
     let regex = Regex(pattern)
 
@@ -39,7 +39,7 @@ module Group =
         | null -> null
         | value when regex.IsMatch(value) -> value
         | value ->
-            SnippetConfigValidationException(sprintf "Invalid characters in group: %s" value)
+            SnippetConfigValidationException(sprintf "Group ID must contain 1 to 12 ASCII letters or digits: %s" value)
             |> raise
 
 type GroupJsonConverter() =

@@ -1015,7 +1015,8 @@ let tests_parseSnippets =
                     "should return ConfigState.Invalid"
                     {
                         SnippetEntry.Snippet = "'An error occurred while parsing .snippet-predictor.json'"
-                        SnippetEntry.Tooltip = "Invalid characters in group: group! Path: $.snippets[0]"
+                        SnippetEntry.Tooltip =
+                            "Group ID must contain 1 to 12 ASCII letters or digits: group! Path: $.snippets[0]"
                         SnippetEntry.Group = null
                         SnippetEntry.PredictionContexts = PredictionContexts.Command
                     }
