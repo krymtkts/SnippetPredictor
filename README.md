@@ -155,10 +155,10 @@ You can also create the file manually if you prefer.
 }
 ```
 
-A snippet can be ungrouped or belong to one to nine groups.
+A snippet can belong to no groups or one to nine groups.
 Group IDs must be unique within a snippet under case-sensitive comparison.
-Their order is preserved.
-The configuration stores one group as a string and multiple groups as an array.
+The configuration preserves each snippet's group order.
+The configuration stores one group as a string and two or more groups as an array.
 
 ### Search snippets
 

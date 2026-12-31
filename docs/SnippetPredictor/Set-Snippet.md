@@ -29,7 +29,7 @@ Set-Snippet [-Snippet] <string> [-NewSnippet <string>] [-Tooltip <string>] [-Gro
 Select snippets by their exact current text and update one or more fields.
 Unspecified fields remain unchanged. Specify at least one update parameter.
 The same update applies to every selected snippet in a pipeline batch.
-Missing targets and duplicate final snippet text are rejected without saving any changes.
+The cmdlet rejects missing targets and duplicate final snippet text without saving any changes.
 
 Pass `$null` to `-Group` to clear all group memberships. Pass an empty tooltip to `-Tooltip` to clear it.
 Group IDs and prediction contexts follow the validation rules of `Add-Snippet`.
@@ -86,7 +86,7 @@ HelpMessage: ''
 
 ### -NewSnippet
 
-Replace the snippet text. Empty or whitespace-only text is invalid.
+The replacement text must contain at least one non-whitespace character.
 
 ```yaml
 Type: System.String
