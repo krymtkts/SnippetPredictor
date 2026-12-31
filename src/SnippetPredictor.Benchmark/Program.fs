@@ -30,6 +30,7 @@ type Scenario =
     | AlternatingInternalTail = 14
     | AlternatingMiddleTail = 15
     | DistinctMatches = 21
+    | MultiMembership = 22
     | LiteralKeywords = 16
     | DistributedKeywords = 17
     | MissingLastKeyword = 18
@@ -64,6 +65,7 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
         | Scenario.EmptyQuery -> ":snp"
         | Scenario.Snp -> ":snp git"
         | Scenario.Group -> ":git git"
+        | Scenario.MultiMembership -> ":git git"
         | Scenario.Tooltip -> ":tip git"
         | _ ->
             match KeywordQuery.tryGet scenario with
@@ -71,6 +73,11 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
             | None -> "git"
 
     let context = PredictionContext.Create(input)
+
+    let multiMembershipGroupIds =
+        [| "git"; "g1"; "g2"; "g3"; "g4"; "g5"; "g6"; "g7"; "g8" |]
+
+    let otherGroupIds = [| "other" |]
 
     let entries, cache, predictor =
         try
@@ -136,6 +143,11 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                             match scenario, groupPercent with
                             | Scenario.Group, Some percent ->
                                 if index < count * percent / 100 then [| "git" |] else null
+                            | Scenario.MultiMembership, _ ->
+                                if index % 2 = 0 then
+                                    multiMembershipGroupIds
+                                else
+                                    otherGroupIds
                             | _ -> if index % 2 = 0 then [| "git" |] else [| "other" |]
                     |})
 
@@ -176,6 +188,50 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
         if not (ready ()) then
             invalidOp "Benchmark configuration did not finish loading."
 
+    let validateMemberships () =
+        if scenario = Scenario.MultiMembership then
+            let expectedGroupIds = Array.append multiMembershipGroupIds otherGroupIds
+
+            let hasExpectedMemberships =
+                entries
+                |> Array.mapi (fun index entry ->
+                    let expectedMembershipCount =
+                        if index % 2 = 0 then multiMembershipGroupIds.Length else 1
+
+                    match entry.Group with
+                    | null -> false
+                    | groupIds ->
+                        groupIds.Length = expectedMembershipCount
+                        && (groupIds |> Array.distinct |> Array.length) = groupIds.Length
+                        && Array.contains "git" groupIds = (index % 2 = 0))
+                |> Array.forall id
+
+            let actualGroupIds =
+                entries
+                |> Array.collect (fun entry ->
+                    match entry.Group with
+                    | null -> Array.empty
+                    | groupIds -> groupIds)
+                |> Array.distinct
+
+            let hasExpectedGroupIds =
+                actualGroupIds.Length = expectedGroupIds.Length
+                && (expectedGroupIds
+                    |> Array.forall (fun groupId -> Array.contains groupId actualGroupIds))
+
+            if not hasExpectedMemberships || not hasExpectedGroupIds then
+                invalidOp "Multi-membership fixture has unexpected Group assignments."
+
+    let getPredictedCount candidateInput =
+        let candidateContext = PredictionContext.Create(candidateInput)
+
+        let predicted =
+            (predictor :> ICommandPredictor).GetSuggestion(client, candidateContext, CancellationToken.None)
+
+        match predicted.SuggestionEntries with
+        | null -> 0
+        | entries -> entries.Count
+
     let validateCandidates () =
         let query =
             if scenario = Scenario.EmptyQuery then
@@ -184,6 +240,8 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                 "missing"
             else
                 KeywordQuery.tryGet scenario |> Option.defaultValue "git"
+
+        let groupFiltered = scenario = Scenario.Group || scenario = Scenario.MultiMembership
 
         let expected =
             match KeywordQuery.tryGet scenario with
@@ -202,30 +260,34 @@ type Fixture(count: int, scenario: Scenario, groupPercent: int option) =
                         | null -> false
                         | groups -> Array.contains "git" groups
 
-                    (scenario <> Scenario.Group || belongsToGroup)
+                    (not groupFiltered || belongsToGroup)
                     && text.Contains(query, StringComparison.OrdinalIgnoreCase))
                 |> Array.length
 
         let cached = cache.getPredictiveSuggestions input
-
-        let predicted =
-            (predictor :> ICommandPredictor).GetSuggestion(client, context, CancellationToken.None)
-
-        let predictedCount =
-            match predicted.SuggestionEntries with
-            | null -> 0
-            | entries -> entries.Count
+        let predictedCount = getPredictedCount input
 
         let expectedPredictions = min expected 50
 
         if cached.Count <> expectedPredictions || predictedCount <> expectedPredictions then
             invalidOp "Benchmark fixture returned an unexpected number of candidates."
 
+    let validateAdditionalGroupQuery () =
+        if scenario = Scenario.MultiMembership then
+            let additionalGroupInput = ":g8 git"
+            let cached = cache.getPredictiveSuggestions additionalGroupInput
+            let predictedCount = getPredictedCount additionalGroupInput
+
+            if cached.Count <> 50 || predictedCount <> 50 then
+                invalidOp "Multi-membership fixture did not return candidates for every Group."
+
     do
         try
             cache.load (fun () -> directory.FullName, path)
             waitUntilReady ()
+            validateMemberships ()
             validateCandidates ()
+            validateAdditionalGroupQuery ()
         with _ ->
             dispose ()
             reraise ()
@@ -405,6 +467,7 @@ module Program =
                   | Scenario.NoMatch
                   | Scenario.EmptyQuery
                   | Scenario.Group
+                  | Scenario.MultiMembership
                   | Scenario.Repeated -> true
                   | _ -> false)
 
