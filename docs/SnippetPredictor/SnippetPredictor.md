@@ -91,3 +91,7 @@ Return a composable SnippetPredictor key handler for custom key bindings.
 ### [Remove-Snippet](Remove-Snippet.md)
 
 Remove specified snippets from the snippet configuration.
+
+### [Set-Snippet](Set-Snippet.md)
+
+Update saved snippets in the snippet configuration.
