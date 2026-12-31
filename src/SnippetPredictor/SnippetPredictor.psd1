@@ -84,6 +84,7 @@
         'Add-Snippet'
         'Get-Snippet'
         'Remove-Snippet'
+        'Set-Snippet'
     )
 
     # Variables to export from this module
