@@ -28,6 +28,7 @@
     <Compile Include="PredictionContext.fs" />
     <Compile Include="BlockPrediction.fs" />
     <Compile Include="Snippet.fs" />
+    <Compile Include="SetSnippet.fs" />
     <Compile Include="DuplicateKeys.fs" />
     <Compile Include="PredictionScope.fs" />
     <Compile Include="PredictionContexts.fs" />

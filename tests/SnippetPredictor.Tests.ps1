@@ -19,7 +19,7 @@ Describe 'SnippetPredictor' {
             $m.Version | Should -Not -Be $null
         }
         It 'Given the SnippetPredictor module, it should have <Expected> commands' -TestCases @(
-            @{ Expected = @('Add-Snippet', 'Get-Snippet', 'Remove-Snippet') }
+            @{ Expected = @('Add-Snippet', 'Get-Snippet', 'Remove-Snippet', 'Set-Snippet') }
         ) {
             $m = Get-Module 'SnippetPredictor'
             ($m.ExportedCmdlets).Values | Select-Object -ExpandProperty Name | Should -Eq $Expected
@@ -1405,6 +1405,108 @@ Describe 'SnippetPredictor' {
         It 'Given the Remove-Snippet command, it should remove a snippet' {
             Remove-Snippet 'echo Hello'
             Get-Snippet | Should -Be $null
+        }
+    }
+    Context 'Set-Snippet' {
+        BeforeEach {
+            [System.IO.File]::WriteAllText(
+                $configFilePath,
+                '{"SearchCaseSensitive":true,"PredictOnlyWithIdentifier":true,"Snippets":[{"Snippet":"git status","Tooltip":"status","Group":["git","work"],"PredictionContexts":["Command"]},{"Snippet":"git log","Tooltip":"log","Group":"git","PredictionContexts":["Pipeline"]}]}'
+            )
+        }
+        It 'should replace the selected fields while preserving the others and config settings' {
+            Set-Snippet 'git status' -NewSnippet 'git status --short' -Tooltip ''
+
+            $entries = @(Get-Snippet)
+            $entries.Count | Should -Be 2
+            $entries[0].Snippet | Should -Be 'git status --short'
+            $entries[0].Tooltip | Should -Be ''
+            $entries[0].Group.Count | Should -Be 2
+            ($entries[0].Group -join ',') | Should -Be 'git,work'
+            [int]$entries[0].PredictionContexts | Should -Be 1
+
+            $config = [System.IO.File]::ReadAllText($configFilePath) | ConvertFrom-Json
+            $config.SearchCaseSensitive | Should -BeTrue
+            $config.PredictOnlyWithIdentifier | Should -BeTrue
+        }
+        It 'should emit no output after updating snippets' {
+            $output = Set-Snippet 'git status' -Tooltip 'updated'
+
+            @($output).Count | Should -Be 0
+        }
+        It 'should accept a pipeline of snippet records and apply the same updates' {
+            Get-Snippet | Set-Snippet -Tooltip 'updated' -Group @('shared', 'work')
+
+            $entries = @(Get-Snippet)
+            $entries.Count | Should -Be 2
+            $entries[0].Tooltip | Should -Be 'updated'
+            $entries[1].Tooltip | Should -Be 'updated'
+            ($entries[0].Group -join ',') | Should -Be 'shared,work'
+            ($entries[1].Group -join ',') | Should -Be 'shared,work'
+        }
+        It 'should clear groups only when Group is explicitly null' {
+            Set-Snippet 'git status' -Group $null
+
+            (Get-Snippet | Where-Object Snippet -CEQ 'git status').Group | Should -BeNullOrEmpty
+            (Get-Snippet | Where-Object Snippet -CEQ 'git log').Group | Should -Be 'git'
+        }
+        It 'should update prediction contexts without changing other entries' {
+            Set-Snippet 'git status' -PredictionContexts Command, Pipeline
+
+            [int](Get-Snippet | Where-Object Snippet -CEQ 'git status').PredictionContexts | Should -Be 3
+            [int](Get-Snippet | Where-Object Snippet -CEQ 'git log').PredictionContexts | Should -Be 2
+        }
+        It 'should reject update fields bound from pipeline properties' {
+            $parameter = (Get-Command Set-Snippet).Parameters['Tooltip']
+            $attributes = $parameter.Attributes | Where-Object { $_ -is [System.Management.Automation.ParameterAttribute] }
+
+            $attributes.Count | Should -Be 1
+            $attributes[0].ValueFromPipelineByPropertyName | Should -BeFalse
+        }
+        It 'should reject an invocation without update fields' {
+            { Set-Snippet 'git status' -ErrorAction Stop } | Should -Throw
+        }
+        It 'should reject missing targets without partially changing the config' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { @('git status', 'missing') | Set-Snippet -Tooltip 'updated' -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject blank replacement snippets without changing the config' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Set-Snippet 'git status' -NewSnippet '   ' -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject a replacement that duplicates another snippet without changing the config' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Set-Snippet 'git status' -NewSnippet 'git log' -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject an empty group array without changing the config' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Set-Snippet 'git status' -Group @() -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject duplicate groups without changing the config' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Set-Snippet 'git status' -Group @('git', 'git') -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
+        }
+        It 'should reject invalid prediction contexts without changing the config' {
+            $original = [System.IO.File]::ReadAllText($configFilePath)
+
+            { Set-Snippet 'git status' -PredictionContexts Command, Command -ErrorAction Stop } | Should -Throw
+
+            [System.IO.File]::ReadAllText($configFilePath) | Should -Be $original
         }
     }
     Context 'PredictionContexts' {
