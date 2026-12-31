@@ -88,3 +88,59 @@ type RemoveSnippetCommand() =
         |> function
             | Ok() -> ()
             | Error e -> e |> Store.makeErrorRecord |> __.WriteError
+
+[<Cmdlet(VerbsCommon.Set, Noun.snippet)>]
+type SetSnippetCommand() =
+    inherit PSCmdlet()
+
+    let snippets = List<string>()
+
+    [<Parameter(Position = 0,
+                Mandatory = true,
+                ValueFromPipeline = true,
+                ValueFromPipelineByPropertyName = true,
+                HelpMessage = "The existing text of the snippet")>]
+    member val Snippet = "" with get, set
+
+    [<Parameter(Mandatory = false, HelpMessage = "The replacement text of the snippet")>]
+    [<ValidateNotNullOrEmpty>]
+    member val NewSnippet = "" with get, set
+
+    [<Parameter(Mandatory = false, HelpMessage = "The replacement tooltip of the snippet")>]
+    [<ValidateNotNull>]
+    member val Tooltip = "" with get, set
+
+    [<Parameter(Mandatory = false, HelpMessage = "The replacement groups of the snippet")>]
+    [<AllowNull>]
+    member val Group: string array | null = null with get, set
+
+    [<Parameter(Mandatory = false, HelpMessage = "The replacement contexts in which to suggest the snippet")>]
+    [<ValidateNotNullOrEmpty>]
+    member val PredictionContexts: PredictionContexts array = [| PredictionContexts.Command |] with get, set
+
+    abstract member GetSnippetPath: unit -> string
+    default __.GetSnippetPath() = Store.getSnippetPath ()
+
+    override __.ProcessRecord() = __.Snippet |> snippets.Add
+
+    override __.EndProcessing() =
+        let boundParameters = __.MyInvocation.BoundParameters
+
+        let optional name value =
+            if boundParameters.ContainsKey name then
+                Some value
+            else
+                None
+
+        let patch: Store.SnippetPatch =
+            {
+                NewSnippet = optional "NewSnippet" __.NewSnippet
+                Tooltip = optional "Tooltip" __.Tooltip
+                Group = optional "Group" __.Group |> Option.map Store.GroupPatch.fromNullableGroups
+                PredictionContexts = optional "PredictionContexts" __.PredictionContexts
+            }
+
+        Store.setSnippets __.GetSnippetPath snippets patch
+        |> function
+            | Ok() -> ()
+            | Error e -> e |> Store.makeErrorRecord |> __.WriteError

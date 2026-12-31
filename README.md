@@ -124,6 +124,7 @@ Refer to the following documents for detailed cmdlet help:
 - [`Get-Snippet.md`](./docs/SnippetPredictor/Get-Snippet.md)
 - [`New-SnippetPredictorKeyHandler.md`](./docs/SnippetPredictor/New-SnippetPredictorKeyHandler.md)
 - [`Remove-Snippet.md`](./docs/SnippetPredictor/Remove-Snippet.md)
+- [`Set-Snippet.md`](./docs/SnippetPredictor/Set-Snippet.md)
 
 ## Usage
 
@@ -290,9 +291,15 @@ The schema allows unknown properties and doesn't detect every duplicate key.
 Runtime validation remains authoritative.
 When changing configuration settings, update the schema and its tests too.
 
-### List and remove snippets
+### List, update, and remove snippets
 
 You can list your registered snippets with the `Get-Snippet` command.
+
+Update a snippet by its exact current text. Unspecified fields stay unchanged, and pipeline input updates every selected snippet:
+
+```powershell
+Set-Snippet "echo 'hello'" -Tooltip 'say hello clearly'
+```
 
 To remove a snippet, use the `Remove-Snippet` command.
 
