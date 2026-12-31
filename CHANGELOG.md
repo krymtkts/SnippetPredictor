@@ -10,6 +10,7 @@ This project uses prerelease versions such as 0.1.0-alpha.
 ### Added
 
 - Support up to nine unique group IDs per snippet through the `Group` property.
+- Add `Set-Snippet` to update saved snippets.
 
 ### Changed
 
