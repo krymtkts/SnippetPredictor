@@ -12,7 +12,7 @@
     RootModule = 'SnippetPredictor.dll'
 
     # Version number of this module.
-    ModuleVersion = '0.12.0'
+    ModuleVersion = '0.13.0'
 
     # Supported PSEditions
     CompatiblePSEditions = @(
@@ -127,6 +127,23 @@
             # ReleaseNotes of this module
 
             ReleaseNotes = @'
+## [0.13.0] - 2027-01-02
+
+### Added
+
+- Support up to nine unique group IDs per snippet through the `Group` property.
+- Add `Set-Snippet` to update saved snippets.
+
+### Changed
+
+- Require non-null Group IDs to contain 1-12 ASCII letters or digits.
+- Reject exact duplicate snippet text in the configuration and across `Add-Snippet` calls.
+- Return `Group` as an array from `Get-Snippet`, including for snippets in one group.
+
+### Fixed
+
+- Keep null Group values ungrouped instead of converting them to empty strings.
+
 ## [0.12.0] - 2026-12-19
 
 ### Added
@@ -149,23 +166,6 @@
 ### Changed
 
 - Bump FSharp.Core to 11.0.101. Import can fail if an older FSharp.Core is already loaded.
-
-## [0.10.0] - 2026-10-24
-
-### Added
-
-- Add `PredictOnlyWithIdentifier` to restrict snippet predictions to identifier input.
-- Predict snippets after `;`, `|`, or leading block comments while preserving preceding input.
-- Add `PredictionContexts` to snippet configuration and `Add-Snippet`. Pipeline predictions require explicit permission. Repeated contexts are invalid.
-- Bundle JSON Schema for editor completion, hover help and configuration validation.
-
-### Changed
-
-- Rank predictions by exact, prefix, word-start, then substring matches; keep ties in existing order.
-
-### Fixed
-
-- Reject duplicate configuration keys using case-insensitive name comparison.
 
 Full CHANGELOG: https://github.com/krymtkts/SnippetPredictor/blob/main/CHANGELOG.md
 '@

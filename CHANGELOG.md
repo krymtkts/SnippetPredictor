@@ -7,6 +7,8 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-02
+
 ### Added
 
 - Support up to nine unique group IDs per snippet through the `Group` property.
@@ -16,6 +18,7 @@ This project uses prerelease versions such as 0.1.0-alpha.
 
 - Require non-null Group IDs to contain 1-12 ASCII letters or digits.
 - Reject exact duplicate snippet text in the configuration and across `Add-Snippet` calls.
+- Return `Group` as an array from `Get-Snippet`, including for snippets in one group.
 
 ### Fixed
 
